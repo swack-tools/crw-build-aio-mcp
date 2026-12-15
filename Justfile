@@ -106,6 +106,10 @@ install-codex *flags: build-mcp
     @scripts/install-mcp.sh install codex {{ flags }}
     @scripts/install-skills.sh install codex {{ flags }}
 
+# Register only the crw MCP server globally with OpenCode (asks first)  [--dry-run] [--yes]
+install-opencode *flags: build-mcp
+    @scripts/install-mcp.sh install opencode {{ flags }}
+
 # Install into the Antigravity app, IDE and agy (asks first)  [--dry-run] [--yes]
 install-antigravity *flags: build-mcp
     @scripts/install-mcp.sh install antigravity {{ flags }}

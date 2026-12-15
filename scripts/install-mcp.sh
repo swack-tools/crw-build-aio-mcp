@@ -4,12 +4,13 @@
 #   claude → Claude Code (user scope) + Claude Desktop
 #   codex  → Codex CLI + ChatGPT desktop (both read ~/.codex/config.toml)
 #   antigravity → Antigravity app, IDE and agy (all read ~/.gemini/config/mcp_config.json)
-#   all    → all three
+#   all    → all three above
+#   opencode → OpenCode global config (install only)
 # Shows every command and config diff first, then asks before changing anything.
-# Usage: install-mcp.sh <install|uninstall> <claude|codex|antigravity|all> [--dry-run] [--yes]
+# Usage: install-mcp.sh <install|uninstall> <claude|codex|antigravity|all|opencode> [--dry-run] [--yes]
 source "$(dirname "$0")/lib.sh"
 
-usage="usage: install-mcp.sh <install|uninstall> <claude|codex|antigravity|all> [--dry-run] [--yes]"
+usage="usage: install-mcp.sh <install|uninstall> <claude|codex|antigravity|all|opencode> [--dry-run] [--yes]"
 action="${1:?$usage}"
 target="${2:?$usage}"
 shift 2
@@ -18,8 +19,12 @@ case "$target" in
   claude) targets=(claude) ;;
   codex) targets=(codex) ;;
   antigravity) targets=(antigravity) ;;
+  opencode)
+    [[ "$action" == install ]] || die "OpenCode only supports installation through this script"
+    targets=(opencode)
+    ;;
   all) targets=(claude codex antigravity) ;;
-  *) die "unknown target: $target (claude | codex | antigravity | all)" ;;
+  *) die "unknown target: $target (claude | codex | antigravity | all | opencode)" ;;
 esac
 
 dry_run= yes=
@@ -137,6 +142,12 @@ target_codex() {
   if [[ -z "$preview" && "$action" == install ]] && command -v codex >/dev/null; then
     codex mcp get crw >/dev/null || die "codex does not see the crw server after install"
   fi
+}
+
+target_opencode() {
+  log "OpenCode — global scope ($action)"
+  command -v opencode >/dev/null || die "opencode CLI not found"
+  run opencode mcp add crw --global --env "CRW_API_URL=$url" -- "$bin"
 }
 
 target_antigravity() {
