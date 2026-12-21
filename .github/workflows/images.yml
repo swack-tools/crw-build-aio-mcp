@@ -146,7 +146,7 @@ jobs:
             exit 0
           fi
           platform="linux/$([[ "$ARCH" == arm64 ]] && echo arm64 || echo amd64)"
-          printf 'FROM scratch\nCOPY camoufox-*-lin.%s.zip /\n' "$ARCH" |
+          printf 'FROM scratch\nCOPY camou*-lin.%s.zip /\n' "$ARCH" |
             docker buildx build --platform "$platform" --push \
               -t "$ref" -f - dist
 

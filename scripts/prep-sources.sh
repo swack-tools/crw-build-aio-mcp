@@ -26,15 +26,20 @@ for entry in "${SOURCES[@]}"; do
   apply_patches "${entry%%|*}"
 done
 
-log "camofox-browser: use $DIST/camoufox-*-lin.<arch>.zip"
+log "camofox-browser: use $DIST/camou{cat,fox}-*-lin.<arch>.zip"
 patch_line "$(src_dir camofox-browser)/Dockerfile" "$BUILD/camofox-browser.Dockerfile.tmp" \
   'curl -fL -o /tmp/camoufox.zip' \
-  '    && cp /camoufox-dist/camoufox-*-lin.${CAMOUFOX_ARCH}.zip /tmp/camoufox.zip \'
+  '    && cp /camoufox-dist/camou*-lin.${CAMOUFOX_ARCH}.zip /tmp/camoufox.zip \'
+# Camoufox renamed itself to Camoucat (camoucat-bin / camoucat.cfg); link the
+# old names so camofox-browser and camoufox-js find the binary unchanged.
+patch_line "$BUILD/camofox-browser.Dockerfile.tmp" "$BUILD/camofox-browser.Dockerfile.tmp2" \
+  'test -f ${XDG_CACHE_HOME}/camoufox/camoufox-bin' \
+  '    && { [ ! -f ${XDG_CACHE_HOME}/camoufox/camoucat-bin ] || { ln -sf camoucat-bin ${XDG_CACHE_HOME}/camoufox/camoufox-bin && ln -sf camoucat ${XDG_CACHE_HOME}/camoufox/camoufox && ln -sf camoucat.cfg ${XDG_CACHE_HOME}/camoufox/camoufox.cfg; }; } && test -f ${XDG_CACHE_HOME}/camoufox/camoufox-bin && echo "Camoufox installed successfully"'
 # The RUN that owns that line needs the zips mounted.
-patch_line "$BUILD/camofox-browser.Dockerfile.tmp" "$BUILD/camofox-browser.Dockerfile" \
+patch_line "$BUILD/camofox-browser.Dockerfile.tmp2" "$BUILD/camofox-browser.Dockerfile" \
   'RUN case "${TARGETARCH}" in' \
   'RUN --mount=type=bind,from=camoufox,target=/camoufox-dist case "${TARGETARCH}" in \'
-rm "$BUILD/camofox-browser.Dockerfile.tmp"
+rm "$BUILD/camofox-browser.Dockerfile.tmp" "$BUILD/camofox-browser.Dockerfile.tmp2"
 
 # docker-compose.yml started from crw's compose files and lists their blob ids.
 for f in docker-compose.yml docker-compose.stealth.yml config/searxng/settings.yml; do

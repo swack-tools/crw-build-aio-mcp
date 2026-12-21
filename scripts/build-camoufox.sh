@@ -22,7 +22,9 @@ key="$(camoufox_key)"
 stamp="$STAMPS/camoufox-$arch"
 mkdir -p "$DIST" "$STAMPS"
 
-zip_for_arch() { compgen -G "$DIST/camoufox-*-lin.$arch.zip" | head -1; }
+zip_for_arch() {
+  { compgen -G "$DIST/camoucat-*-lin.$arch.zip" || compgen -G "$DIST/camoufox-*-lin.$arch.zip"; } | head -1 || true
+}
 
 exit_if_up_to_date() {
   if [[ -f "$stamp" && "$(cat "$stamp")" == "$key" && -n "$(zip_for_arch)" ]]; then
@@ -45,9 +47,11 @@ pull_from_registry() {
   printf 'FROM %s\n' "$ref" |
     docker buildx build --quiet --platform "linux/$(docker_arch "$arch")" -o "type=local,dest=$out" - >/dev/null ||
     { rm -rf "$out"; warn "could not fetch $ref; compiling"; return 1; }
-  compgen -G "$out/camoufox-*-lin.$arch.zip" >/dev/null || { rm -rf "$out"; warn "$ref holds no zip; compiling"; return 1; }
-  rm -f "$DIST"/camoufox-*-lin."$arch".zip
-  mv "$out"/camoufox-*-lin."$arch".zip "$DIST/"
+  local z
+  z="$({ compgen -G "$out/camoucat-*-lin.$arch.zip" || compgen -G "$out/camoufox-*-lin.$arch.zip"; } | head -1 || true)"
+  [[ -n "$z" ]] || { rm -rf "$out"; warn "$ref holds no zip; compiling"; return 1; }
+  rm -f "$DIST"/camoucat-*-lin."$arch".zip "$DIST"/camoufox-*-lin."$arch".zip
+  mv "$z" "$DIST/"
   rm -rf "$out"
   echo "$key" > "$stamp"
   log "fetched $(basename "$(zip_for_arch)")"
@@ -94,7 +98,7 @@ else
     -t "$image" "$src/browser"
 
   log "compiling camoufox $version for linux/$arch in container $name (volume $volume)"
-  rm -f "$DIST"/camoufox-*-lin."$arch".zip
+  rm -f "$DIST"/camoucat-*-lin."$arch".zip "$DIST"/camoufox-*-lin."$arch".zip
   ccache_cmd --zero-stats >/dev/null
   # The source dir is named for the Firefox version, so BASEDIR makes paths
   # relative; the bootstrapped clang is new in each fresh mozbuild volume, so
@@ -123,6 +127,6 @@ ccache_cmd --show-stats || true
 [[ "$code" == 0 ]] || die "camoufox compile failed (exit ${code:-unknown}); see the log above"
 
 zip="$(zip_for_arch)"
-[[ -n "$zip" ]] || die "build finished but no $DIST/camoufox-*-lin.$arch.zip was produced"
+[[ -n "$zip" ]] || die "build finished but no $DIST/camou{cat,fox}-*-lin.$arch.zip was produced"
 echo "$key" > "$stamp"
 log "built $(basename "$zip")"
