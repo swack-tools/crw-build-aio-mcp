@@ -70,9 +70,9 @@ fi
 version="$(. "$src/browser/upstream.sh" && echo "$version")"
 platform="${CAMOUFOX_BUILDER_PLATFORM:-linux/amd64}"
 # Upstream's Dockerfile says `FROM ubuntu:latest`; pin what that resolves to.
-# 24.04 matches upstream's release CI, and 26.04's tar can't extract the
-# Firefox source under Rosetta amd64 emulation ("Cannot open: Function not implemented").
-base="${CAMOUFOX_BUILDER_BASE:-ubuntu:24.04}"
+# Set CAMOUFOX_BUILDER_BASE=ubuntu:24.04 if 26.04's tar fails under Rosetta
+# amd64 emulation ("Cannot open: Function not implemented").
+base="${CAMOUFOX_BUILDER_BASE:-ubuntu:26.04}"
 image="$PROJECT/camoufox-builder:$key"
 volume="$PROJECT-camoufox-mozbuild-$version-${platform//\//-}"
 ccache_volume="${CAMOUFOX_CCACHE:-$PROJECT-camoufox-ccache-${platform//\//-}}"
