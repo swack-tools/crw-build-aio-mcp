@@ -72,6 +72,7 @@ platform="${CAMOUFOX_BUILDER_PLATFORM:-linux/amd64}"
 # Upstream's Dockerfile says `FROM ubuntu:latest`; pin what that resolves to.
 # 24.04 matches upstream's release CI, and 26.04's tar can't extract the
 # Firefox source under Rosetta amd64 emulation ("Cannot open: Function not implemented").
+# Native Linux CI overrides this with CAMOUFOX_BUILDER_BASE=ubuntu:26.04.
 base="${CAMOUFOX_BUILDER_BASE:-ubuntu:24.04}"
 image="$PROJECT/camoufox-builder:$key"
 volume="$PROJECT-camoufox-mozbuild-$version-${platform//\//-}"

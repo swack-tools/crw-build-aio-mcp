@@ -61,4 +61,10 @@ for entry in "${SOURCES[@]}"; do
   summary+=("$name|$old -> $new|${ref:-default branch}")
 done
 
-[[ -n "$quiet" ]] || printf '%s\n' "${summary[@]}" | column -t -s'|' >&2
+if [[ -z "$quiet" ]]; then
+  if command -v column >/dev/null 2>&1; then
+    printf '%s\n' "${summary[@]}" | column -t -s'|' >&2
+  else
+    printf '%s\n' "${summary[@]}" >&2
+  fi
+fi

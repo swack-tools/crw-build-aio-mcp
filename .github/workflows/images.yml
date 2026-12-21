@@ -52,7 +52,7 @@ env:
 
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: swack-tools-linux
     outputs:
       refs: ${{ steps.plan.outputs.refs }}
       keys: ${{ steps.plan.outputs.keys }}
@@ -89,7 +89,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(needs.plan.outputs.camoufox_arches) }}
     # Upstream builds on x86_64 Linux and cross-compiles arm64 from there.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     env:
       # The push below names dist from the checkout.
@@ -121,6 +121,7 @@ jobs:
       - name: Compile Camoufox
         env:
           CAMOUFOX_CCACHE: ${{ runner.temp }}/ccache
+          CAMOUFOX_BUILDER_BASE: ubuntu:26.04
           # Compile even though the published zip could be fetched instead.
           FORCE: ${{ inputs.force_camoufox && '1' || '' }}
           # Two arches share the repo's 10 GB of cache.
@@ -158,7 +159,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.build) }}
         arch: [amd64, arm64]
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'swack-tools-linux' }}
     env:
       REFS: ${{ needs.plan.outputs.refs }}
       IMAGE: ${{ matrix.image }}
@@ -202,7 +203,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.plan.outputs.build == '[]') }}
-    runs-on: ubuntu-24.04
+    runs-on: swack-tools-linux
     permissions:
       contents: read
       id-token: write # cosign keyless signing
