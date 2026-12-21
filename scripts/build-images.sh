@@ -36,7 +36,7 @@ PLATFORMS="$(IFS=,; echo "${platforms[*]}")"
 
 if [[ -z "${CAMOUFOX_DIST:-}" ]] && { ((${#targets[@]} == 0)) || [[ " ${targets[*]} " =~ " camofox " ]]; }; then
   for arch in "${arches[@]}"; do
-    compgen -G "$DIST/camoufox-*-lin.$(camoufox_arch "$arch").zip" >/dev/null ||
+    { compgen -G "$DIST/camoucat-*-lin.$(camoufox_arch "$arch").zip" || compgen -G "$DIST/camoufox-*-lin.$(camoufox_arch "$arch").zip"; } >/dev/null ||
       die "no Camoufox build for $arch in $DIST — run: scripts/build-camoufox.sh $arch"
   done
 fi
