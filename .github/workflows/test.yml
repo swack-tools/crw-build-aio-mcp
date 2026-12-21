@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   patches:
-    runs-on: [self-hosted, swack-tools-linux]
+    runs-on: swack-tools-linux
     timeout-minutes: 30
     env:
       # Keep crw's clone in the workspace, where the cache step can hash it.
