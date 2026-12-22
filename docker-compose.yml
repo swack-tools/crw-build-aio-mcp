@@ -169,6 +169,7 @@ services:
       - CAMOFOX_PORT=9377
       - CAMOFOX_CRASH_REPORT_ENABLED=false
       - MAX_OLD_SPACE_SIZE=512
+      - XDG_CACHE_HOME=/home/camofox/.cache
       - TZ=${CRW_TZ:-UTC}
     # Firefox under camofox-browser sat around 130 MB idle and well under 1g
     # on the test-stealth pages; upstream's 4g limit and 2g of shared memory
