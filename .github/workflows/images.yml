@@ -159,7 +159,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.build) }}
         arch: [amd64, arm64]
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'swack-tools-linux' }}
+    runs-on: ${{ (matrix.arch == 'arm64' && 'ubuntu-26.04-arm') || (matrix.image == 'searxng' && 'ubuntu-26.04') || 'swack-tools-linux' }}
     env:
       REFS: ${{ needs.plan.outputs.refs }}
       IMAGE: ${{ matrix.image }}
@@ -203,7 +203,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.plan.outputs.build == '[]') }}
-    runs-on: swack-tools-linux
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write # cosign keyless signing
