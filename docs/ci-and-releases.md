@@ -1,6 +1,6 @@
 # CI and releases
 
-GitHub Actions publishes multi-architecture images (amd64 and arm64) to Docker Hub
+GitHub Actions publishes multi-architecture images for amd64 and arm64 to Docker Hub
 as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 
 ## Workflows
@@ -9,29 +9,29 @@ as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 |---|---|---|
 | `images.yml` | When `nightly.yml` or `release.yml` calls it, or by hand | Builds each architecture on a native runner and pushes by digest, and then joins the digests into multi-architecture tags and signs them. |
 | `nightly.yml` | Daily | Rebuilds what changed upstream, and every image on the first run of each week, and tags `nightly` and `nightly-YYYYMMDD`. |
-| `test.yml` | On pull requests and pushes to `main` | Applies `patches/crw/` to CRW's head and runs the unit tests that they add (`scripts/test-patches.sh`), such as eBay's reload on a 403 and Camoufox reading eBay's empty shell again. It uses only mock servers, no live sites. |
+| `test.yml` | On pull requests and pushes to `main` | Applies `patches/crw/` to CRW's head and runs the unit tests that they add with `scripts/test-patches.sh`, such as eBay's reload on a 403 and Camoufox reading eBay's empty shell again. It uses only mock servers, no live sites. |
 | `docs.yml` | On pull requests and pushes to `main` that change docs | Runs `scripts/lint-docs.sh`, which checks the docs against the Google style with Vale. |
-| `release.yml` | On a `v*` tag | Tags the images `<VERSION>` and `latest`. Builds, signs, and notarizes the disk image (`crw-mcp` plus a compose bundle pinned to those images), and then publishes the draft release. |
+| `release.yml` | On a `v*` tag | Tags the images `<VERSION>` and `latest`. Builds, signs, and notarizes the disk image, which holds `crw-mcp` and a compose bundle pinned to those images, and then publishes the draft release. |
 
 ## What gets rebuilt
 
 - **Unchanged images.** `scripts/ci-plan.sh` pins each upstream to its current
   commit. Each image gets a key from its own inputs: its upstreams' commits, their
-  `patches/`, its `docker/<NAME>/` files, and the shared bake recipe. The image is
-  pushed as `src-<KEY>`. A run whose key already exists only retags, so a change to
+  `patches/`, its `docker/<NAME>/` files, and the shared bake recipe. CI pushes
+  the image as `src-<KEY>`. A run whose key already exists only retags, so a change to
   one image rebuilds only that image.
-- **Weekly refresh.** Every key also includes the ISO week, so the first run of each
+- **Weekly refresh.** Every key also includes the calendar week, so the first run of each
   week rebuilds every image and picks up new base images and distro packages even if
   upstream was quiet. CI doesn't recompile Camoufox for this.
 - **Camoufox.** CI compiles it on a free x86_64 runner when its build inputs
-  change. Each architecture takes about 2 hours and 10 minutes. The key (`camoufox_key` in
-  `scripts/lib.sh`) hashes upstream's `browser/` tree minus its tests,
+  change. Each architecture takes about 2 hours and 10 minutes. The key, from `camoufox_key` in
+  `scripts/lib.sh`, hashes upstream's `browser/` tree minus its tests,
   `patches/camoufox/`, and `build-camoufox.sh`. Upstream's README, docs, and Python
-  and TypeScript libraries change most days and don't trigger a compile. The zips
-  are kept on Docker Hub as `crw-config-camoufox-dist:<KEY>-<ARCH>`. A manual Nightly
+  and TypeScript libraries change most days and don't trigger a compile. Docker Hub
+  keeps the zips as `crw-config-camoufox-dist:<KEY>-<ARCH>`. A manual Nightly
   or Images run with `force_camoufox` compiles anyway, to time the ccache, and leaves
   a zip already published for that key in place.
-- **CRW build cache.** CRW's cargo-chef dependency layer is cached per architecture
+- **CRW build cache.** CI caches CRW's cargo-chef dependency layer per architecture
   in `crw-config-buildcache` on Docker Hub, so a CRW change that leaves its
   dependencies alone skips recompiling them.
 - **Chrome.** The `chrome-stealth` key includes Google's current Chrome stable
