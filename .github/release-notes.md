@@ -13,6 +13,9 @@ For more information, see [Install from a release](https://github.com/swack-tool
 <!-- notarized -->
 The disk image and the `crw-mcp` binary are signed with a Developer ID, and the disk image is notarized and stapled.
 <!-- /notarized -->
+<!-- signed -->
+The disk image and the `crw-mcp` binary are signed with a Developer ID, but the disk image **isn't notarized**, so macOS blocks it when you open it from a browser download. Before you open it, run `xattr -d com.apple.quarantine ~/Downloads/@DMG@`.
+<!-- /signed -->
 <!-- unsigned -->
 This build **isn't signed or notarized**. If macOS blocks `crw-mcp`, run `xattr -dr com.apple.quarantine ~/Library/Application\ Support/crw-build-aio-mcp`.
 <!-- /unsigned -->

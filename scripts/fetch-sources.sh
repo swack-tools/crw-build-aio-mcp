@@ -15,6 +15,19 @@ while [[ "${1:-}" == --* ]]; do
   shift
 done
 mkdir -p "$SRC"
+
+# Try a git network command again when the host is briefly down (a 504 from
+# Codeberg once failed a release). A failed clone removes its own directory.
+retry() {
+  local delay
+  for delay in ${FETCH_RETRY_DELAYS:-15 30 60 120}; do
+    ! "$@" || return 0
+    warn "failed; trying again in ${delay}s: $*"
+    sleep "$delay"
+  done
+  "$@"
+}
+
 wanted=("$@")
 summary=()
 
@@ -42,10 +55,10 @@ for entry in "${SOURCES[@]}"; do
       continue
     fi
     revert_patches "$name"
-    git -C "$dir" fetch --quiet --tags --force origin
+    retry git -C "$dir" fetch --quiet --tags --force origin
   else
     log "cloning $name"
-    git clone --quiet --filter=blob:none "$url" "$dir"
+    retry git clone --quiet --filter=blob:none "$url" "$dir"
   fi
 
   if [[ -n "$ref" ]] && ! git -C "$dir" show-ref --verify --quiet "refs/remotes/origin/$ref"; then
