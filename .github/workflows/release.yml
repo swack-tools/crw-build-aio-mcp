@@ -44,6 +44,8 @@ jobs:
     with:
       tags: ${{ needs.version.outputs.version }},latest
       pin_crw: true
+      # A run started by hand is on main; build the images from the tag too.
+      ref: ${{ needs.version.outputs.tag }}
     secrets: inherit
 
   bundle:
