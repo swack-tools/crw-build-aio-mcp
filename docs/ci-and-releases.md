@@ -43,7 +43,9 @@ as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 
 The workflows use the swack-tools organization secrets `DOCKERHUB_USERNAME`,
 `DOCKERHUB_TOKEN`, and `APPLE_*`. Without the Apple secrets, a release still ships,
-unsigned.
+unsigned. If Apple refuses the notarization login, for example because the
+app-specific password in `APPLE_APP_PASSWORD` was revoked, the release ships signed
+but not notarized, and the run shows a warning.
 
 ## Create a release
 
@@ -56,3 +58,14 @@ just release 0.1.0
 The recipe creates a signed tag and a draft GitHub release. `release.yml` does the
 rest. Its notes come from `.github/release-notes.md`, and the disk image's README
 comes from `release/README.txt`.
+
+Pushing any `v*` tag starts a release, with or without the recipe. To retry a failed
+run, or to replace a release that shipped without notarization, build the same tag
+again:
+
+```sh
+gh workflow run release.yml -f tag=v0.1.0
+```
+
+That run replaces the release's disk image and notes, and moves the `latest` image
+tags to that version, so use it only for the newest tag.
