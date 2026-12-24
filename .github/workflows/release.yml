@@ -50,7 +50,9 @@ jobs:
 
   bundle:
     needs: [version, images]
-    runs-on: swack-tools-linux
+    # Hosted: release-bundle.sh needs `docker compose`, which swack-tools-linux
+    # doesn't have.
+    runs-on: ubuntu-26.04
     env:
       REGISTRY: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/
       REFS: ${{ needs.images.outputs.refs }}
