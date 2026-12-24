@@ -187,6 +187,14 @@ jobs:
           shasum -a 256 "$DMG" > "$DMG.sha256"
           cat "$DMG.sha256"
 
+      # The notes template has to match this workflow, not the tag being rebuilt,
+      # which can be older and lack one of the blocks below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: workflow
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
       - name: Write release notes
         env:
           REGISTRY: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/
@@ -206,7 +214,7 @@ jobs:
           commits = "\n".join(f"| {k.removesuffix('_REF').lower().replace('_', '-')} | `{v}` |"
                               for k, v in (p.split("=", 1) for p in env["REFS"].split()))
           out, skip = [], False
-          for line in open(".github/release-notes.md").read().splitlines():
+          for line in open("workflow/.github/release-notes.md").read().splitlines():
               if line in [f"<!-- {b} -->" for b in blocks]: skip = line != f"<!-- {keep} -->"; continue
               if line in [f"<!-- /{b} -->" for b in blocks]: skip = False; continue
               if not skip: out.append(line)
