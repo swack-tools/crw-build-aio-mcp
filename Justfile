@@ -185,7 +185,11 @@ k8s-up:
     #!/usr/bin/env bash
     set -euo pipefail
     args=(--set-file settings=config/searxng/settings.yml)
-    if [[ -n "${CRW_K8S_VALUES:-}" ]]; then args+=(-f "$CRW_K8S_VALUES"); fi
+    if [[ -n "${CRW_K8S_VALUES:-}" ]]; then
+      args+=(-f "$CRW_K8S_VALUES")
+    elif [[ -f values.yaml ]]; then
+      args+=(-f values.yaml)
+    fi
     if [[ -n "${CRW_TZ:-}" ]]; then args+=(--set-string "timezone=$CRW_TZ"); fi
     helm upgrade --install crw ./k8s --namespace "${CRW_NAMESPACE:-crw}" --create-namespace \
       "${args[@]}" --wait --timeout 15m

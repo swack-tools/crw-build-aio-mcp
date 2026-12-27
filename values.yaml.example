@@ -1,0 +1,14 @@
+# Copy to values.yaml in the repository root. Run just k8s-up to install
+# or upgrade the stack in your current context. See README.md for setup.
+timezone: UTC  # IANA time zone reported by Chrome and Camoufox
+
+# Enable this only after creating the crw-api Secret and configuring DNS
+# for a private Gateway API listener. The Gateway terminates TLS.
+route:
+  enabled: false
+  hostname: crw.example.com
+  gateway: internal
+  namespace: gateway-system  # Namespace of the Gateway and its proxy pods
+  listener: https            # Gateway listener name
+  proxyLabels:               # Match the pods that forward requests to CRW
+    gateway.networking.k8s.io/gateway-name: internal

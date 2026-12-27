@@ -4,3 +4,6 @@ timezone: UTC
 nodeSelector: {}
 # Supply config/searxng/settings.yml with --set-file.
 settings: ""
+
+route:
+  enabled: false

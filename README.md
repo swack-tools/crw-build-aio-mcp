@@ -67,34 +67,77 @@ compile everything yourself, see [Build from source](docs/build-from-source.md).
 
 ## Run on Kubernetes
 
-From a source checkout, use Just, Helm, and kubectl with a Linux cluster.
-Choose a cluster that enforces network policies. The browsers have no
-authentication. The chart blocks incoming connections and allows DNS to
-the system namespace and public IPv4 web traffic on ports 80 and 443.
-Use a dedicated namespace with no other policies that grant access.
+Use Helm, kubectl, and just with a Linux cluster that enforces network
+policies. Use a dedicated namespace with no other policies that grant
+access. The chart runs all four release images in one pod. Allow about
+6 GiB of memory and space for the images. The browsers have no authentication.
+The chart allows DNS to the system namespace and public IPv4 web traffic
+on ports 80 and 443.
 
 ```sh
 kubectl config current-context
+cp values.yaml.example values.yaml
 just k8s-test
-just k8s-up
-just k8s-forward
 ```
 
-The first install pulls all four release images into one pod. Allow room
-for about 6 GiB of container memory and space for the images. The chart
-creates a search secret. It exposes no Service or Ingress.
+Edit the root `values.yaml` to set the browser time zone. Git ignores
+this file. Leave [the chart defaults](k8s/values.yaml) unchanged.
+Set `CRW_K8S_VALUES` to use a different file or `CRW_TZ` to override the
+time zone. Set `CRW_NAMESPACE` for all commands to change the namespace
+from `crw`.
 
-Keep the forward running while you use the MCP clients. It listens on
-`127.0.0.1:3000`, the same address as the Docker stack. Stop Docker's stack
-first or set `CRW_HOST_PORT` and change the port in each client's
-`CRW_API_URL`. Restart the forward if the pod changes.
+### Connect through a private gateway
 
-Set `CRW_NAMESPACE` for all commands to change the namespace from `crw`.
-For installation and upgrades, set `CRW_TZ` to an IANA time zone (default
-`UTC`) and use `CRW_K8S_VALUES` for the path to a private Helm values file.
-See [chart settings](k8s/values.yaml) for image and scheduling options.
+Use a Gateway API v1 controller with an HTTPS listener that accepts routes
+from the CRW namespace. Point a private DNS name at the gateway and check
+that the listener certificate covers it. In `values.yaml`, set
+`route.enabled` to `true` and fill in the hostname, gateway name, namespace,
+listener name, and proxy pod labels. The chart allows only matching pods
+in that namespace to reach the API on port 3000.
+
+Create an API key once. Keep the key outside the repository.
+
+```sh
+umask 077
+mkdir -p "$HOME/.config/crw"
+openssl rand -hex 32 | tr -d '\n' > "$HOME/.config/crw/api-key"
+kubectl create namespace "${CRW_NAMESPACE:-crw}" --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "${CRW_NAMESPACE:-crw}" create secret generic crw-api \
+  --from-file=key="$HOME/.config/crw/api-key"
+just k8s-up
+kubectl -n "${CRW_NAMESPACE:-crw}" describe httproute crw
+```
+
+Check that the gateway accepts the route and resolves the backend.
+Use `just build-mcp` if you need the local proxy. In your MCP client's
+stdio settings, set the command to the absolute path to `bin/crw-mcp`.
+Set `CRW_API_URL` to your origin, such as `https://crw.example.com`, and
+supply the file contents as `CRW_API_KEY`. For example, you can use a
+private executable script as the command to load the key at startup.
+
+```sh
+#!/bin/sh
+set -eu
+export CRW_API_URL=https://crw.example.com
+CRW_API_KEY=$(cat "$HOME/.config/crw/api-key")
+export CRW_API_KEY
+exec /absolute/path/to/bin/crw-mcp "$@"
+```
+
+Restart the client and ask it to scrape `https://example.com` with
+`crw_scrape`. The route serves the CRW HTTP API. The local proxy speaks MCP.
+
+### Connect without a gateway
+
+Leave `route.enabled` off. Run `just k8s-up` and keep `just k8s-forward`
+running. The chart creates no Service or `HTTPRoute`. The proxy uses
+`http://127.0.0.1:3000` by default. Stop the Docker stack first or set
+`CRW_HOST_PORT` and update `CRW_API_URL`. Restart the forward if the pod changes.
+
+### Upgrade or remove the stack
+
 Repeat `just k8s-up` with the same settings to upgrade. Run `just k8s-down`
-to remove the release and its data. The namespace remains.
+to remove the release. The namespace and any API key you created remain.
 
 ## Scrape and search
 

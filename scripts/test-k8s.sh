@@ -21,3 +21,18 @@ if grep -Eq '^kind: (Service|Ingress)$' <<<"$manifest"; then
   echo 'unexpected network exposure' >&2
   exit 1
 fi
+expect 'CRW_SERVER__HOST, value: "127.0.0.1"'
+manifest=$(helm template crw ./k8s "${args[@]}" -f values.yaml.example --set route.enabled=true)
+expect 'kind: Service'
+expect 'kind: HTTPRoute'
+expect 'crw.example.com'
+expect 'CRW_AUTH__API_KEYS'
+expect 'secretKeyRef: {name: crw-api, key: key}'
+expect 'CRW_SERVER__HOST, value: "0.0.0.0"'
+expect 'kubernetes.io/metadata.name: "gateway-system"'
+expect 'gateway.networking.k8s.io/gateway-name: internal'
+expect 'protocol: TCP, port: 3000'
+if helm template crw ./k8s "${args[@]}" --set route.enabled=true &>/dev/null; then
+  echo 'accepted an incomplete route' >&2
+  exit 1
+fi
