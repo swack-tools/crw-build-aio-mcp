@@ -10,3 +10,7 @@
 
 # Private Kubernetes overrides
 /values.yaml
+
+# Local reviewer dependencies and Python bytecode
+node_modules/
+__pycache__/
