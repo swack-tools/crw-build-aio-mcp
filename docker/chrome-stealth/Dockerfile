@@ -2,7 +2,7 @@
 # desktop; see start.sh. Chrome stable comes from Google's apt repository
 # (it reports itself as Google Chrome, which a Chromium build does not), so a
 # rebuild picks up the current release.
-FROM ubuntu:26.04
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # Xvfb is the display; xprop gives it a taskbar-sized work area and xdotool
 # moves the pointer on it. The fonts are a stock Ubuntu desktop's. Node runs
