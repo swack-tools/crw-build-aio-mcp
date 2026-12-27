@@ -66,7 +66,7 @@ class Installer(unittest.TestCase):
                     self.assertIn('crw-aio update', (root / 'calls').read_text())
                     self.assertEqual((root / '.config' / name / 'endpoint').read_text(), 'http://127.0.0.1:3012/')
                 for conf in ['claude.json', 'codex.json', 'mcp_config.json']:
-                    server = json.loads((plugin / conf).read_text())['mcpServers'][name]
+                    server = json.loads((plugin / conf).read_text())['mcpServers']['crw' if conf == 'mcp_config.json' else name]
                     args = [a.replace('${PLUGIN_ROOT}', str(plugin)).replace('${CLAUDE_PLUGIN_ROOT}', str(plugin))
                             for a in server['args']]
                     requests = ''.join(json.dumps(dict(id=i, method=m))+'\n'

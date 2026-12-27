@@ -39,7 +39,7 @@ for file, var in [('claude.json', 'CLAUDE_PLUGIN_ROOT'), ('codex.json', 'PLUGIN_
         code = (root / 'server.cjs').read_text().replace(
             "require('./.claude-plugin/plugin.json')", json.dumps(dict(name=name, version=version)))
         args = ['-e', code]
-    write(file, {'mcpServers': {name: {'command': 'node', 'args': args}}})
+    write(file, {'mcpServers': {('crw' if file == 'mcp_config.json' else name): {'command': 'node', 'args': args}}})
 (root / 'README.md').write_text(f"""# {title}
 
 Install Node.js 22 or later and start a CRW API. Use the desktop installer

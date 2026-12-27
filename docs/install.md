@@ -117,4 +117,8 @@ codex plugin marketplace upgrade swack-tools-community
 codex plugin add aio-crw-nightly@swack-tools-community
 ```
 
-For direct installations or new Docker images, run the latest installer again.
+With marketplace setup enabled, the nightly installer checks enabled Claude,
+Codex, and Antigravity plugins on the first connection each day. Antigravity
+refreshes its direct GitHub installation. Restart the client after an update.
+For direct installations with marketplace setup turned off, or new Docker images,
+run the latest installer again.

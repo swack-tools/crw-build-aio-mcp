@@ -137,7 +137,7 @@ async function setup() {
   save(path.join(dest,'endpoint'),url.href)
   fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
   if(name.endsWith('-nightly')) {
-    const clients = marketplace ? selected.filter(i=>i>0).map(i=>i===1?'claude':'codex') : []
+    const clients = marketplace ? selected.map(i=>['agy','claude','codex'][i]) : []
     if(clients.length) {
       fs.copyFileSync(__filename,refreshFile)
       save(refreshList,JSON.stringify(clients))
@@ -154,12 +154,17 @@ function refresh() {
   if(!name.endsWith('-nightly') || !fs.existsSync(refreshList)) return
   const clients = JSON.parse(fs.readFileSync(refreshList,'utf8'))
   const id = name+'@'+catalog
-  for(const cli of ['claude','codex']) {
+  for(const cli of ['agy','claude','codex']) {
     if(!clients.includes(cli)) continue
     try {
       const list = invoke(cli,['plugin','list','--json'],{encoding:'utf8',timeout:30000})
       if(list.status!==0) continue
       const data = JSON.parse(list.stdout)
+      if(cli==='agy') {
+        if(data.some(p=>p.name===name && p.enabled !== false))
+          run(cli,'plugin','install','https://github.com/swack-tools/crw-build-aio-mcp/tree/plugins-nightly/plugins/'+name)
+        continue
+      }
       const plugins = cli==='claude' ? data : data.installed
       if(!plugins.some(p=>(p.id||p.pluginId)===id && p.enabled !== false)) continue
       run(cli,'plugin','marketplace',cli==='claude'?'update':'upgrade',catalog)
