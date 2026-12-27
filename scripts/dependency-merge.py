@@ -168,8 +168,23 @@ def cleanroom(payload_file, output):
             '--disable-slash-commands', '--no-session-persistence', '--max-turns', '2',
             '--output-format', 'json', '--json-schema', json.dumps(schema)],
             input=INSTRUCTIONS+'\nUNTRUSTED PAYLOAD:\n'+json.dumps(payload), text=True,
-            capture_output=True, check=True, timeout=600, cwd=directory, env=env)
+            capture_output=True, check=False, timeout=600, cwd=directory, env=env)
     response = json.loads(completed.stdout, object_pairs_hook=no_duplicate_keys)
+    if completed.returncode:
+        # Never include raw model output, stderr, or credentials in public logs.
+        status = response.get('api_error_status')
+        status = status if isinstance(status, int) and 100 <= status <= 599 else 'unavailable'
+        message = str(response.get('api_error', '')) + ' ' + str(response.get('result', ''))
+        message = message.lower()
+        if any(marker in message for marker in ('no_credential', 'not logged in',
+                'authentication', 'oauth', 'invalid api key', 'invalid_api_key')):
+            category = 'authentication'
+        elif status == 429 or 'rate limit' in message:
+            category = 'rate-limit'
+        else:
+            category = 'runtime'
+        raise ValueError(f'Reviewer failed: category={category}, HTTP={status}, '
+                         f'exit={completed.returncode}; no receipt created')
     if response.get('is_error') is not False or response.get('subtype') != 'success':
         raise ValueError('Reviewer did not complete successfully')
     record(payload_file, output, verdict(response['structured_output']))
