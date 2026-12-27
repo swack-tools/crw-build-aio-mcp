@@ -152,8 +152,9 @@ If tools are missing, check that the app can run `node` and reach your endpoint.
 
 Each successful nightly publishes a new plugin version and moves the
 `plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
-nightly installer checks for updates to enabled Claude Code, Codex, and Antigravity plugins
-on the first connection each day. Restart the app to load updates. Delete
+nightly installer updates its local plugin copy, including Claude Desktop, and checks
+for updates to enabled Claude Code, Codex, and Antigravity plugins on the first
+connection each day. The local update uses one published commit and verifies each file. Restart the app to load updates. Delete
 `~/.config/aio-crw-nightly/refresh.json` to stop these checks. For standalone
 plugins, enable automatic updates in your client where available. To refresh manually, run the pair of
 commands for your client. Substitute `aio-crw` for stable.

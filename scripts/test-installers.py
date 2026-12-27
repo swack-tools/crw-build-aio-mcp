@@ -1,5 +1,6 @@
 """Exercise both plugin variants without touching real profiles or the network."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -8,6 +9,34 @@ import tempfile
 import unittest
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def mock_update(root, plugin, extra=None, corrupt=False):
+    """Serve an immutable GitHub tree and blobs without any network access."""
+    commit, tree = 'a'*40, 'b'*40
+    prefix = 'plugins/aio-crw-nightly/'
+    files, responses = [], {}
+    for file in plugin.rglob('*'):
+        if not file.is_file():
+            continue
+        data = file.read_bytes()
+        relative = prefix + file.relative_to(plugin).as_posix()
+        files.append(dict(path=relative, type='blob', mode='100644', size=len(data),
+                          sha=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()))
+        responses['https://raw.githubusercontent.com/swack-tools/crw-build-aio-mcp/'+commit+'/'+relative] = data.decode()
+    if extra:
+        files.append(extra)
+    if corrupt:
+        first = next(iter(responses))
+        responses[first] = ('X' if responses[first][0]!='X' else 'Y') + responses[first][1:]
+    origin = 'https://api.github.com/repos/swack-tools/crw-build-aio-mcp'
+    responses[origin+'/commits/plugins-nightly'] = json.dumps(dict(sha=commit, commit=dict(tree=dict(sha=tree))))
+    responses[origin+'/git/trees/'+tree+'?recursive=1'] = json.dumps(dict(tree=files, truncated=False))
+    fixture = root / 'network.cjs'
+    fixture.write_text('const responses = '+json.dumps(responses)+';\n'+
+        "global.fetch = async url => { if(!(url in responses)) throw Error('Unexpected URL '+url); "
+        "return new Response(responses[url]); };\n")
+    return fixture
 
 
 class Installer(unittest.TestCase):
@@ -104,6 +133,44 @@ class Installer(unittest.TestCase):
             api.server_close()
             worker.join()
 
+    def test_local_nightly_update(self):
+        for failure in [None, 'corrupt', 'traversal', 'symlink']:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                env = dict(os.environ, HOME=tmp)
+                subprocess.run(['python3','scripts/plugin.py','0.0.0-nightly.20261228.2',tmp],check=True)
+                plugin = root / 'plugin'
+                (root / 'aio-crw-nightly').rename(plugin)
+                shutil.copy('release/setup/setup.cjs',root)
+                profile = root / '.config/aio-crw-nightly'
+                (profile / 'plugin/.claude-plugin').mkdir(parents=True)
+                (profile / 'plugin/.claude-plugin/plugin.json').write_text('{"version":"old"}')
+                (profile / 'endpoint').write_text('https://private.example.com')
+                (profile / 'api-key').write_text('private-key')
+                extra = None
+                if failure in ['traversal','symlink']:
+                    extra = dict(path='plugins/aio-crw-nightly/'+('../escape' if failure=='traversal' else 'link'),
+                                 type='blob',mode='120000' if failure=='symlink' else '100644',size=1,sha='c'*40)
+                preload = mock_update(root,plugin,extra, failure=='corrupt')
+                command = ['node','--require',str(preload),'-e',
+                           "require(process.argv[1]).refreshLocal(['claude']).catch(e=>{console.error(e.message);process.exitCode=1})",
+                           str(root/'setup.cjs')]
+                result = subprocess.run(command,env=env,capture_output=True,text=True)
+                self.assertEqual(result.returncode, 1 if failure else 0, result.stderr)
+                metadata = json.loads((profile/'plugin/.claude-plugin/plugin.json').read_text())
+                self.assertEqual(metadata['version'],'old' if failure else '0.0.0-nightly.20261228.2')
+                self.assertEqual((profile/'endpoint').read_text(),'https://private.example.com')
+                self.assertEqual((profile/'api-key').read_text(),'private-key')
+                self.assertFalse((profile/'escape').exists())
+                self.assertEqual(list(profile.glob('plugin-stage-*')),[])
+                if not failure:
+                    self.assertEqual((profile/'plugin-commit').read_text(),'a'*40)
+                    self.assertTrue((root/'.claude/skills/crw').exists())
+                    # An unchanged published commit needs no second tree or blob fetch.
+                    preload.write_text("global.fetch=async()=>new Response("+json.dumps(json.dumps(dict(sha='a'*40,
+                        commit=dict(tree=dict(sha='b'*40)))))+");")
+                    subprocess.run(command,env=env,check=True,capture_output=True)
+
     def test_channels(self):
         for version, name in [('1.2.3', 'aio-crw'), ('0.0.0-nightly.20261227.1', 'aio-crw-nightly')]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
@@ -137,7 +204,8 @@ class Installer(unittest.TestCase):
                         listing = json.dumps([item] if cli == 'claude' else {'installed': [item]})
                         with binary.open('a') as f:
                             f.write("echo '" + listing + "'\n")
-                    subprocess.run(['node', str(profile / 'refresh.cjs'), '--refresh'], env=env,
+                    subprocess.run(['node', '--require', str(mock_update(root, plugin)),
+                                    str(profile / 'refresh.cjs'), '--refresh'], env=env,
                                    check=True, capture_output=True)
                     calls = (root / 'calls').read_text()
                     self.assertIn('claude plugin update aio-crw-nightly@swack-tools-community', calls)
