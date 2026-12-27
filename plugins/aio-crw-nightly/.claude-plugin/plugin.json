@@ -1,6 +1,6 @@
 {
   "name": "aio-crw-nightly",
-  "version": "0.0.0-nightly.20261227.52094163286.1",
+  "version": "0.0.0-nightly.20261227.52170251555.1",
   "description": "AIO CRW - Nightly connects search, scrape, map, and crawl to your CRW server.",
   "author": {
     "name": "Swack Tools"
