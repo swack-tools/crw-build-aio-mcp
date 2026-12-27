@@ -95,10 +95,10 @@ lists the sites that pass.
   `scripts/dependency-merge.py`, the independent reviewer in
   `.github/workflows/dependencies.yml` replaces the Codex review requirement.
   Its review must be clean and bound to the current head and base, and all
-  required CI checks must pass before automerge. The reviewer receives only
+  required CI checks must pass before merging. The reviewer receives only
   the dependency diff and review instructions, with no implementation session
   history, GitHub credentials, or tools. Do not use a personal GitHub token to
-  request reviews. Other pull requests still follow the review rule above.
+  request reviews. Other pull requests still follow the preceding review rule.
 
 ## Keeping the project working
 
