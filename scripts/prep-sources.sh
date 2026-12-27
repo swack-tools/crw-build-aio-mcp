@@ -30,13 +30,13 @@ log "camofox-browser: use $DIST/camou{cat,fox}-*-lin.<arch>.zip"
 patch_line "$(src_dir camofox-browser)/Dockerfile" "$BUILD/camofox-browser.Dockerfile.tmp" \
   'curl -fL -o /tmp/camoufox.zip' \
   '    && cp /camoufox-dist/camou*-lin.${CAMOUFOX_ARCH}.zip /tmp/camoufox.zip \'
-# Camoufox renamed itself to Camoucat (camoucat-bin / camoucat.cfg); link the
-# old names so camofox-browser and camoufox-js find the binary unchanged, and
-# drop the macOS/Windows-only font groups (M, W, MW = ~1.58 GB) that Linux
+# Camoufox renamed itself to Camoucat (camoucat-bin / camoucat.cfg); before
+# upstream checks the binary, link the old names so CAMOUFOX_EXECUTABLE finds it,
+# and drop the macOS/Windows-only font groups (M, W, MW = ~1.58 GB) that Linux
 # Camoucat never reads (per fonts/groups.json readBy.lin and server.js hostOS).
 patch_line "$BUILD/camofox-browser.Dockerfile.tmp" "$BUILD/camofox-browser.Dockerfile.tmp2" \
-  'test -f ${XDG_CACHE_HOME}/camoufox/camoufox-bin' \
-  '    && { [ ! -f ${XDG_CACHE_HOME}/camoufox/fonts/groups.json ] || rm -rf ${XDG_CACHE_HOME}/camoufox/fonts/M ${XDG_CACHE_HOME}/camoufox/fonts/W ${XDG_CACHE_HOME}/camoufox/fonts/MW; } && { [ ! -f ${XDG_CACHE_HOME}/camoufox/camoucat-bin ] || { ln -sf camoucat-bin ${XDG_CACHE_HOME}/camoufox/camoufox-bin && ln -sf camoucat ${XDG_CACHE_HOME}/camoufox/camoufox && ln -sf camoucat.cfg ${XDG_CACHE_HOME}/camoufox/camoufox.cfg; }; } && test -f ${XDG_CACHE_HOME}/camoufox/camoufox-bin && echo "Camoufox installed successfully"'
+  '&& test -x "${CAMOUFOX_EXECUTABLE}"' \
+  '    && { [ ! -f /opt/camoufox/fonts/groups.json ] || rm -rf /opt/camoufox/fonts/M /opt/camoufox/fonts/W /opt/camoufox/fonts/MW; } && { [ ! -f /opt/camoufox/camoucat-bin ] || { ln -sf camoucat-bin /opt/camoufox/camoufox-bin && ln -sf camoucat /opt/camoufox/camoufox && ln -sf camoucat.cfg /opt/camoufox/camoufox.cfg; }; } && test -x "${CAMOUFOX_EXECUTABLE}" \'
 # The RUN that owns that line needs the zips mounted.
 patch_line "$BUILD/camofox-browser.Dockerfile.tmp2" "$BUILD/camofox-browser.Dockerfile" \
   'RUN case "${TARGETARCH}" in' \

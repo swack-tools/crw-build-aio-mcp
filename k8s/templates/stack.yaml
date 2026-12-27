@@ -164,7 +164,6 @@ spec:
             - {name: CAMOFOX_PORT, value: "9377"}
             - {name: CAMOFOX_CRASH_REPORT_ENABLED, value: "false"}
             - {name: MAX_OLD_SPACE_SIZE, value: "512"}
-            - {name: XDG_CACHE_HOME, value: /home/camofox/.cache}
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {memory: 2Gi}

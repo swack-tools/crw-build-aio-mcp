@@ -1,5 +1,5 @@
 diff --git a/crates/crw-renderer/src/cdp.rs b/crates/crw-renderer/src/cdp.rs
-index 9caba8d3..fb8e143b 100644
+index f89da3e4..4224bf19 100644
 --- a/crates/crw-renderer/src/cdp.rs
 +++ b/crates/crw-renderer/src/cdp.rs
 @@ -180,6 +180,11 @@ const ALMOST_IDLE_MAX_INFLIGHT: i64 = 2;
@@ -14,7 +14,7 @@ index 9caba8d3..fb8e143b 100644
  /// How long a JavaScript dialog stays open before crw accepts it.
  const DIALOG_ANSWER_DELAY: Duration = Duration::from_millis(700);
  /// Max iterations for the auto-scroll lazy-load pass. 12 viewports usually
-@@ -3021,6 +3026,21 @@ fn is_challenge_page(html: &str) -> bool {
+@@ -3088,6 +3093,21 @@ fn is_challenge_page(html: &str) -> bool {
          || lower.contains("attention required")
  }
  
@@ -36,7 +36,7 @@ index 9caba8d3..fb8e143b 100644
  /// Detect LightPanda/Chrome navigation error pages.
  fn detect_navigation_error(html: &str) -> Option<String> {
      if html.len() > 2000 {
-@@ -5054,7 +5074,6 @@ impl CdpRenderer {
+@@ -5111,7 +5131,6 @@ impl CdpRenderer {
          // prod RUST_LOG=info; enable with RUST_LOG=render_phases=debug for bench).
          let _pt0 = Instant::now();
          let mut t_stability_ms: u64 = 0;
@@ -44,7 +44,7 @@ index 9caba8d3..fb8e143b 100644
          // 2.5. Best-effort consent / CMP dismissal. Cookie banners can both
          // hide content behind an overlay and inflate `body.innerText` past
          // the SPA-readiness threshold prematurely (the banner copy alone
-@@ -5206,23 +5225,27 @@ impl CdpRenderer {
+@@ -5263,23 +5282,27 @@ impl CdpRenderer {
          // Bounded by `self.challenge_max_retries` (config); 0 disables it so
          // anti-bot recovery falls to the stealth/auto-egress tier instead of
          // burning the deadline here (the Firecrawl/Spider approach).
@@ -88,7 +88,7 @@ index 9caba8d3..fb8e143b 100644
  
          // latency-qn render-phase breakdown (debug target; off in prod).
          let total_ms = _pt0.elapsed().as_millis() as u64;
-@@ -5241,6 +5264,106 @@ impl CdpRenderer {
+@@ -5298,6 +5321,106 @@ impl CdpRenderer {
          Ok(html)
      }
  
@@ -195,7 +195,7 @@ index 9caba8d3..fb8e143b 100644
      /// Measure the content box (Page.getLayoutMetrics) in CSS px. `None` when
      /// it cannot be measured; [`full_page_area`] decides what that means.
      async fn content_size(&self, conn: &CdpConnection, session_id: &str) -> Option<(f64, f64)> {
-@@ -7297,7 +7420,7 @@ mod tests {
+@@ -7393,7 +7516,7 @@ mod tests {
  
      // --- is_challenge_page ------------------------------------------------------
  
@@ -204,7 +204,7 @@ index 9caba8d3..fb8e143b 100644
  
      #[test]
      fn challenge_page_detects_cloudflare_just_a_moment() {
-@@ -7343,6 +7466,34 @@ mod tests {
+@@ -7439,6 +7562,34 @@ mod tests {
          ));
      }
  

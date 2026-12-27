@@ -1,8 +1,8 @@
 diff --git a/crates/crw-renderer/src/cdp.rs b/crates/crw-renderer/src/cdp.rs
-index b0c34be8..a4775209 100644
+index 98327ed1..f89da3e4 100644
 --- a/crates/crw-renderer/src/cdp.rs
 +++ b/crates/crw-renderer/src/cdp.rs
-@@ -97,6 +97,14 @@ const SPA_CONTENT_FLOOR_CHARS: i64 = 200;
+@@ -172,6 +172,14 @@ const SPA_CONTENT_FLOOR_CHARS: i64 = 200;
  /// chatty pages (analytics/polling keep ≥1) so the old ≤0 idle-exit never
  /// triggered → 8s ceiling burns. ≤2 is the correct "settled" signal.
  const ALMOST_IDLE_MAX_INFLIGHT: i64 = 2;
@@ -17,7 +17,7 @@ index b0c34be8..a4775209 100644
  /// How long a JavaScript dialog stays open before crw accepts it.
  const DIALOG_ANSWER_DELAY: Duration = Duration::from_millis(700);
  /// Max iterations for the auto-scroll lazy-load pass. 12 viewports usually
-@@ -170,6 +178,18 @@ fn create_target_params(tall_window: bool, browser_context_id: Option<&str>) ->
+@@ -249,6 +257,18 @@ fn create_target_params(tall_window: bool, browser_context_id: Option<&str>) ->
      params
  }
  
@@ -36,7 +36,7 @@ index b0c34be8..a4775209 100644
  fn screenshot_max_height_px() -> f64 {
      std::env::var("CRW_RENDERER__SCREENSHOT_MAX_HEIGHT_PX")
          .ok()
-@@ -275,23 +295,7 @@ try {
+@@ -564,23 +584,7 @@ try {
      }
  } catch (_) {}
  
@@ -61,7 +61,7 @@ index b0c34be8..a4775209 100644
  try {
      if (patched) {
          const nativeToString = Function.prototype.toString;
-@@ -306,6 +310,9 @@ try {
+@@ -595,6 +599,9 @@ try {
          overrides.set(Function.prototype.toString, 'function toString() { [native code] }');
      }
  } catch (_) {}
@@ -71,7 +71,7 @@ index b0c34be8..a4775209 100644
  })();
  "#;
  
-@@ -3411,7 +3418,26 @@ impl CdpRenderer {
+@@ -4187,7 +4194,26 @@ impl CdpRenderer {
          // browser's own", so the language lands without touching the UA, and
          // the header stays in step with the script and the locale override.
          let accept_language = lang_locale.map(|l| l.cdp_accept_language());
@@ -96,10 +96,10 @@ index b0c34be8..a4775209 100644
 +            });
 +        let ua_is_native = native_ua.as_deref() == Some(effective_ua);
 +        if (!effective_ua.is_empty() && !ua_is_native) || accept_language.is_some() {
-             conn.send_recv(
-                 "Network.setUserAgentOverride",
-                 ua_override_params(effective_ua, accept_language.as_deref()),
-@@ -3647,7 +3673,12 @@ impl CdpRenderer {
+             let mut params = ua_override_params(effective_ua, accept_language.as_deref());
+             // lightpanda has no client hints and keeps its own identity.
+             if self.name != "lightpanda"
+@@ -4461,7 +4487,12 @@ impl CdpRenderer {
          // A failure here propagates: a tier whose destinations we cannot check
          // must not be used, and the ladder falls through to the next one.
          let intercept_active = self.intercept_active_for(url);
@@ -113,7 +113,7 @@ index b0c34be8..a4775209 100644
              let mut params = serde_json::Map::new();
              params.insert(
                  "patterns".into(),
-@@ -3674,18 +3705,21 @@ impl CdpRenderer {
+@@ -4488,18 +4519,21 @@ impl CdpRenderer {
          // and a child it cannot intercept is closed rather than resumed. Best-effort — a browser without
          // the command keeps the previous behaviour rather than failing the
          // render.
@@ -147,7 +147,7 @@ index b0c34be8..a4775209 100644
          // Not repeated at browser scope. Service workers and shared workers are
          // not children of the page target, so this does not reach them, and
          // their `fetch` is the one remaining path that can carry a response back
-@@ -4103,6 +4137,15 @@ impl CdpRenderer {
+@@ -5113,6 +5147,15 @@ impl CdpRenderer {
          {
              tracing::debug!(url = %LogUrl(&url), "SPA selector poll exhausted budget");
          }

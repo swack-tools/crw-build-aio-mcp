@@ -11,6 +11,7 @@
 
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { virtualDisplayServerEnv } from '../../lib/plugin-capabilities.js';
 import { removeXvfbDisplayFiles } from '../../lib/tmp-cleanup.js';
 
 const run = promisify(execFile);
@@ -32,8 +33,12 @@ export async function register(app, ctx) {
   const { events, log, VirtualDisplay } = ctx;
 
   class LargeVirtualDisplay extends VirtualDisplay {
-    get xvfb_args() {
-      const args = [...super.xvfb_args];
+    serverEnv() {
+      return virtualDisplayServerEnv();
+    }
+
+    get xvfbArgs() {
+      const args = [...super.xvfbArgs];
       const idx = args.indexOf('-screen');
       if (idx >= 0) args[idx + 2] = SCREEN;
       return args;
@@ -43,7 +48,7 @@ export async function register(app, ctx) {
       const proc = this.proc;
       if (proc && !this.filesCleanupRegistered) {
         this.filesCleanupRegistered = true;
-        const cleanup = () => removeXvfbDisplayFiles(this.display);
+        const cleanup = () => removeXvfbDisplayFiles(this._display);
         if (proc.exitCode === null) proc.once('exit', cleanup);
         else cleanup();
       }
