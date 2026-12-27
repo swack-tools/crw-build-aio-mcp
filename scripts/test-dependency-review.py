@@ -82,6 +82,14 @@ class CleanroomTests(unittest.TestCase):
                     controller.cleanroom(source, output)
             self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
             self.assertFalse(output.exists())
+            for stdout in ('', 'DO-NOT-PRINT invalid output', '[]', '{"x":1,"x":2}'):
+                completed = subprocess.CompletedProcess([], -9, stdout, 'DO-NOT-PRINT stderr')
+                with patch.dict(os.environ, {'CLAUDE_CODE_OAUTH_TOKEN':'DO-NOT-PRINT token'}), \
+                        patch.object(controller.subprocess, 'run', return_value=completed):
+                    with self.assertRaisesRegex(ValueError, 'category=runtime, HTTP=unavailable, exit=-9') as caught:
+                        controller.cleanroom(source, output)
+                self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
+                self.assertFalse(output.exists())
 
     def test_merge_requires_current_receipt_checks_and_strict_protection(self):
         env = {'GITHUB_REPOSITORY':'test/repo','GITHUB_RUN_ID':'1','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'c'*40}

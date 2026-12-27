@@ -169,7 +169,14 @@ def cleanroom(payload_file, output):
             '--output-format', 'json', '--json-schema', json.dumps(schema)],
             input=INSTRUCTIONS+'\nUNTRUSTED PAYLOAD:\n'+json.dumps(payload), text=True,
             capture_output=True, check=False, timeout=600, cwd=directory, env=env)
-    response = json.loads(completed.stdout, object_pairs_hook=no_duplicate_keys)
+    try:
+        response = json.loads(completed.stdout, object_pairs_hook=no_duplicate_keys)
+        if not isinstance(response, dict):
+            raise ValueError('Invalid reviewer response')
+    except ValueError:
+        if not completed.returncode:
+            raise ValueError('Reviewer returned invalid JSON; no receipt created') from None
+        response = {}
     if completed.returncode:
         # Never include raw model output, stderr, or credentials in public logs.
         status = response.get('api_error_status')
