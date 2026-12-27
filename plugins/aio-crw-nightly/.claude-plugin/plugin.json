@@ -1,0 +1,11 @@
+{
+  "name": "aio-crw-nightly",
+  "version": "0.0.0-nightly.20261227.52094163286.1",
+  "description": "AIO CRW - Nightly connects search, scrape, map, and crawl to your CRW server.",
+  "author": {
+    "name": "Swack Tools"
+  },
+  "repository": "https://github.com/swack-tools/crw-build-aio-mcp",
+  "license": "AGPL-3.0-or-later",
+  "mcpServers": "./claude.json"
+}
