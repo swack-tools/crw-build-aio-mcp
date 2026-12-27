@@ -10,6 +10,7 @@
             <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="$(var.Title) Setup"
                       WorkingDirectory="INSTALLDIR" Advertise="no" />
           </File>
+          <File Source="release\Setup.ps1" />
           <RegistryValue Root="HKLM" Key="Software\Swack Tools\$(var.Title)" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
           <RemoveFolder Id="RemoveSetup" On="uninstall" />
         </Component>

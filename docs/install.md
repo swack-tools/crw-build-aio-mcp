@@ -37,9 +37,9 @@ the result before ejecting the disk.
 
 Choose the ARM64 MSI for Windows on Arm or the AMD64 MSI for Intel and AMD
 computers. Double-click the MSI. Open **AIO CRW Setup** from Start if the
-terminal doesn't appear. Follow the prompts as your usual user.
+setup window doesn't appear. Select the apps and marketplace checkbox as your usual user.
 
-![Windows setup prompt guide](images/windows.svg)
+![Windows setup window guide](images/windows.svg)
 
 ## Ubuntu and Debian
 

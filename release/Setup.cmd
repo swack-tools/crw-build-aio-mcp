@@ -1,4 +1,3 @@
 @echo off
 cd /d "%~dp0"
-node setup.cjs
-pause
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "%~dp0Setup.ps1"

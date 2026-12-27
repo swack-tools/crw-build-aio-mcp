@@ -60,4 +60,5 @@ jobs:
             out/*.deb
             out/*.rpm
             out/*.msi
+            out/*.png
           if-no-files-found: error

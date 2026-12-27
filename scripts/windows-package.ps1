@@ -19,3 +19,7 @@ $msi = Join-Path $PWD "out/aio-crw-$env:VERSION-$env:ARCH.msi"
 $test = Start-Process msiexec.exe -ArgumentList "/i $msi /qn /norestart" -Wait -PassThru
 if ($test.ExitCode -ne 0) { throw "MSI failed with $($test.ExitCode)" }
 if (!(Test-Path "$env:ProgramFiles/$title/setup.cjs")) { throw "Missing setup" }
+
+# Render and exercise the actual native controls without registering any clients.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File release/Setup.ps1 -Snapshot "$PWD/out/windows-$env:ARCH.png"
+if ($LASTEXITCODE -ne 0) { throw 'Windows setup UI verification failed' }
