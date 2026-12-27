@@ -28,7 +28,7 @@ AIO CRW $VERSION ($channel)
 
 [Installer guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/install.md) · [Swack Tools marketplace](https://ai.swacktech.com/)
 
-Choose the signed and notarized Apple silicon DMG, a Windows MSI or a Linux DEB or RPM.
+Choose the signed and notarized Apple silicon DMG, a Windows MSI, or a Linux DEB or RPM.
 Verify downloads with SHA256SUMS. The four Linux images support amd64 and arm64.
 See upstream-commits.txt for the exact upstream revisions.
 NOTES
