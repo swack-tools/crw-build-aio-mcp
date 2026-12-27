@@ -61,7 +61,7 @@ env:
 
 jobs:
   plan:
-    runs-on: swack-tools-linux
+    runs-on: ubuntu-26.04
     outputs:
       refs: ${{ steps.plan.outputs.refs }}
       keys: ${{ steps.plan.outputs.keys }}
@@ -177,7 +177,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.plan.outputs.build) }}
         arch: [amd64, arm64]
-    runs-on: ${{ (matrix.arch == 'arm64' && 'ubuntu-26.04-arm') || (matrix.image == 'searxng' && 'ubuntu-26.04') || 'swack-tools-linux' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     env:
       REFS: ${{ needs.plan.outputs.refs }}
       IMAGE: ${{ matrix.image }}

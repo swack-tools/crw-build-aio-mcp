@@ -7,16 +7,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write # cosign keyless signing in images.yml
 
 concurrency:
   group: nightly
 
 jobs:
-  images:
-    uses: ./.github/workflows/images.yml
+  publish:
+    uses: ./.github/workflows/release.yml
     with:
-      tags: nightly,nightly-{date}
-      rebuild_all: true
+      nightly: true
     secrets: inherit
