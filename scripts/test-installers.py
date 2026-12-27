@@ -166,6 +166,13 @@ class Installer(unittest.TestCase):
                 if not failure:
                     self.assertEqual((profile/'plugin-commit').read_text(),'a'*40)
                     self.assertTrue((root/'.claude/skills/crw').exists())
+                    # Reconfiguring from an older installer invalidates the downloaded commit.
+                    (profile/'plugin-commit').write_text('a'*40)
+                    subprocess.run(['node',str(root/'setup.cjs'),'--app=1','--no-marketplace',
+                                    '--endpoint=https://private.example.com'],env=env,check=True,capture_output=True)
+                    self.assertFalse((profile/'plugin-commit').exists())
+                    subprocess.run(command,env=env,check=True,capture_output=True)
+                    self.assertEqual((profile/'plugin-commit').read_text(),'a'*40)
                     # An unchanged published commit needs no second tree or blob fetch.
                     preload.write_text("global.fetch=async()=>new Response("+json.dumps(json.dumps(dict(sha='a'*40,
                         commit=dict(tree=dict(sha='b'*40)))))+");")

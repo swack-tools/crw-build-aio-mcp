@@ -159,6 +159,8 @@ async function setup() {
   if(apiKey) save(keyFile,apiKey)
   else if(previous !== url.href) fs.rmSync(keyFile,{force:true})
   save(endpointFile,url.href)
+  // Setup replaces the plugin, so a previous download marker no longer describes it.
+  fs.rmSync(path.join(dest,'plugin-commit'),{force:true})
   fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
   if(name.endsWith('-nightly')) {
     const clients = marketplace ? selected.map(i=>['agy','claude','codex'][i]) : []
