@@ -103,7 +103,7 @@ camoufox_key() {
     git -C "$src" ls-tree -r HEAD -- browser | grep -v $'\tbrowser/tests/'
     for patch in $(patch_files camoufox); do cat "$patch"; done
   } | sha256)"
-  script="$(sha256 < "$ROOT/scripts/build-camoufox.sh")"
+  script="$(cat "$ROOT/scripts/build-camoufox.sh" "$ROOT/docker/camoufox-builder/Dockerfile" | sha256)"
   echo "${tree:0:12}-${script:0:8}"
 }
 

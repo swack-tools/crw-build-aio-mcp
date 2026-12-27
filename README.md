@@ -67,6 +67,9 @@ compile everything yourself, see [Build from source](docs/build-from-source.md).
 
 ## Run on Kubernetes
 
+See the [Kubernetes guide](k8s/README.md) for localhost, private HTTPS with
+cert-manager, and self-signed certificates.
+
 Use Helm, kubectl, and just with a Linux cluster that enforces network
 policies. Use a dedicated namespace with no other policies that grant
 access. The chart runs all four release images in one pod. Allow about

@@ -28,6 +28,7 @@ case "${1:-}" in
     fi
     ;;
 esac
+if [[ -n "${PULL_BASES:-}" ]]; then output+=(--pull); fi
 targets=("$@")
 
 platforms=()

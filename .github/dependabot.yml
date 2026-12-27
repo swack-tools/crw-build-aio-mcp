@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+  - package-ecosystem: docker
+    directories:
+      - /.devcontainer
+      - /docker/chrome-stealth
+      - /docker/camoufox-builder
+    schedule:
+      interval: daily

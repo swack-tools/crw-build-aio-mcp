@@ -8,29 +8,27 @@ as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 | Workflow | When it runs | What it does |
 |---|---|---|
 | `images.yml` | When `nightly.yml` or `release.yml` calls it, or by hand | Builds each architecture on a native runner and pushes by digest, and then joins the digests into multi-architecture tags and signs them. |
-| `nightly.yml` | Daily | Rebuilds what changed upstream, and every image on the first run of each week, and tags `nightly` and `nightly-YYYYMMDD`. |
-| `test.yml` | On pull requests and pushes to `main` | Applies `patches/crw/` to CRW's head and runs the unit tests that they add with `scripts/test-patches.sh`, such as eBay's reload on a 403 and Camoufox reading eBay's empty shell again. It uses only mock servers, no live sites. |
+| `nightly.yml` | Daily | Rebuilds all four images and both Camoufox archives and tags `nightly` and `nightly-YYYYMMDD`. |
+| `test.yml` | On pull requests and pushes to `main` | Applies `patches/crw/` to the commit in `patches/crw/UPSTREAM` and runs the unit tests that they add with `scripts/test-patches.sh`, such as eBay's reload on a 403 and Camoufox reading eBay's empty shell again. It uses only mock servers, no live sites. |
 | `docs.yml` | On pull requests and pushes to `main` that change docs | Runs `scripts/lint-docs.sh`, which checks the docs against the Google style with Vale. |
 | `release.yml` | On a `v*` tag | Tags the images `<VERSION>` and `latest`. Builds, signs, and notarizes the disk image, which holds `crw-mcp` and a compose bundle pinned to those images, and then publishes the draft release. |
 
 ## What gets rebuilt
 
-- **Unchanged images.** `scripts/ci-plan.sh` pins each upstream to its current
-  commit. Each image gets a key from its own inputs: its upstreams' commits, their
-  `patches/`, its `docker/<NAME>/` files, and the shared bake recipe. CI pushes
-  the image as `src-<KEY>`. A run whose key already exists only retags, so a change to
-  one image rebuilds only that image.
-- **Weekly refresh.** Every key also includes the calendar week, so the first run of each
-  week rebuilds every image and picks up new base images and distro packages even if
-  upstream was quiet. CI doesn't recompile Camoufox for this.
-- **Camoufox.** CI compiles it on a free x86_64 runner when its build inputs
-  change. Each architecture takes about 2 hours and 10 minutes. The key, from `camoufox_key` in
-  `scripts/lib.sh`, hashes upstream's `browser/` tree minus its tests,
-  `patches/camoufox/`, and `build-camoufox.sh`. Upstream's README, docs, and Python
-  and TypeScript libraries change most days and don't trigger a compile. Docker Hub
-  keeps the zips as `crw-config-camoufox-dist:<KEY>-<ARCH>`. A manual Nightly
-  or Images run with `force_camoufox` compiles anyway, to time the ccache, and leaves
-  a zip already published for that key in place.
+- **Nightly.** The plan takes the latest commit from each upstream's default
+  branch and uses those commits for both architectures. Each run gets a
+  unique key so it builds all eight images and compiles Camoufox for both
+  platforms even when Docker Hub has every previous image. Each browser
+  build can take more than two hours. CI restores the compiler cache.
+- **Releases and manual Images runs.** Releases use the CRW commit in
+  `patches/crw/UPSTREAM`. These workflows reuse `src-<KEY>` tags when the
+  inputs and calendar week match. A change to the browser source, patches,
+  builder image or build script changes the Camoufox archive key.
+  Use `force_camoufox` in Images to time a compile.
+- **Dependency updates.** [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+  checks the Docker base images and GitHub Actions daily and opens pull
+  requests for review. Use a full commit SHA for external actions and a
+  SHA-256 digest alongside each Docker base image tag.
 - **CRW build cache.** CI caches CRW's cargo-chef dependency layer per architecture
   in `crw-config-buildcache` on Docker Hub, so a CRW change that leaves its
   dependencies alone skips recompiling them.

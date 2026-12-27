@@ -2,7 +2,7 @@ name: Images
 
 # Builds every image from upstream source for linux/amd64 and linux/arm64, each
 # arch on its own native runner, then pushes them to Docker Hub as multi-arch
-# tags signed with cosign. An image whose inputs (upstream commits + the parts of
+# tags signed with cosign. Outside full rebuilds, an image whose inputs (upstream commits + the parts of
 # this repo's build recipe it uses) already have a src-<key> tag is reused
 # instead of rebuilt, and Camoufox is compiled only when its browser/ build
 # inputs change (scripts/lib.sh camoufox_key), not on every upstream commit.
@@ -17,6 +17,10 @@ on:
         description: Extra tags for every image, comma-separated; {date} becomes YYYYMMDD
         type: string
         required: true
+      rebuild_all:
+        description: Rebuild all images and compile both Camoufox archives
+        type: boolean
+        default: false
       force_camoufox:
         description: Compile Camoufox even when its zip already exists (to time the ccache)
         type: boolean
@@ -51,6 +55,7 @@ permissions:
   contents: read
 
 env:
+  CRW_HOME: ${{ github.workspace }}
   # Docker Hub allows one path segment, so images are <user>/crw-config-<name>.
   REGISTRY: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/
 
@@ -84,6 +89,7 @@ jobs:
       - name: Pin commits and find what needs building
         id: plan
         env:
+          REBUILD_ID: ${{ inputs.rebuild_all && format('{0}-{1}', github.run_id, github.run_attempt) || '' }}
           FORCE_CAMOUFOX: ${{ inputs.force_camoufox && '1' || '' }}
         run: scripts/ci-plan.sh | tee -a "$GITHUB_OUTPUT"
 
@@ -98,8 +104,6 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 360
     env:
-      # The push below names dist from the checkout.
-      CRW_HOME: ${{ github.workspace }}
       REFS: ${{ needs.plan.outputs.refs }}
       ARCH: ${{ matrix.arch }}
       CAMOUFOX_KEY: ${{ needs.plan.outputs.camoufox_key }}
@@ -129,9 +133,9 @@ jobs:
       - name: Compile Camoufox
         env:
           CAMOUFOX_CCACHE: ${{ runner.temp }}/ccache
-          CAMOUFOX_BUILDER_BASE: ubuntu:26.04
-          # Compile even though the published zip could be fetched instead.
-          FORCE: ${{ inputs.force_camoufox && '1' || '' }}
+          CAMOUFOX_BUILDER_STAGE: native
+          # A full rebuild must produce the archive used by the image.
+          FORCE: ${{ (inputs.rebuild_all || inputs.force_camoufox) && '1' || '' }}
           # Two arches share the repo's 10 GB of cache.
           CCACHE_MAXSIZE: 4G
         run: |
@@ -154,10 +158,16 @@ jobs:
             echo "$ref already exists; not replacing it"
             exit 0
           fi
+          tags=(-t "$ref")
+          # Also seed the shared archive for local builds and releases.
+          shared="${REGISTRY}crw-config-camoufox-dist:$(source scripts/lib.sh && camoufox_key)-$ARCH"
+          if [[ "$shared" != "$ref" ]] && ! docker buildx imagetools inspect "$shared" >/dev/null 2>&1; then
+            tags+=(-t "$shared")
+          fi
           platform="linux/$([[ "$ARCH" == arm64 ]] && echo arm64 || echo amd64)"
           printf 'FROM scratch\nCOPY camou*-lin.%s.zip /\n' "$ARCH" |
             docker buildx build --platform "$platform" --push \
-              -t "$ref" -f - dist
+              "${tags[@]}" -f - dist
 
   build:
     needs: [plan, camoufox]
@@ -173,7 +183,7 @@ jobs:
       IMAGE: ${{ matrix.image }}
       ARCH: ${{ matrix.arch }}
       CAMOUFOX_KEY: ${{ needs.plan.outputs.camoufox_key }}
-      # The week in the plan's keys; it reruns crw's cached apt layer weekly.
+      # Refresh package layers on each full rebuild.
       REFRESH: ${{ needs.plan.outputs.refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +203,7 @@ jobs:
       - name: Build and push by digest
         run: |
           read -ra refs <<< "$REFS" && export "${refs[@]}"
+          export PULL_BASES="${{ inputs.rebuild_all && '1' || '' }}"
           export BUILD_CACHE="${REGISTRY}crw-config-buildcache"
           scripts/fetch-sources.sh
           scripts/prep-sources.sh
