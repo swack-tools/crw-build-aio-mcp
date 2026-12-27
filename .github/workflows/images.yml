@@ -125,7 +125,7 @@ jobs:
       # The newest ccache for this arch, saved by the last compile. Upstream
       # changes browser/ in small steps most days, so most of it still hits.
       - name: Restore ccache
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
           key: camoufox-ccache-${{ matrix.arch }}-${{ needs.plan.outputs.camoufox_key }}
