@@ -45,12 +45,22 @@ its password, team name and ID, Apple ID, and app-specific password. Missing or
 expired credentials stop publication. CI signs and notarizes the ARM64 disk
 image, staples its ticket, and checks it with Gatekeeper before uploading it.
 
+## Review changes in Codex
+
+Use a fresh Codex subagent in the current session for each pull request. Start
+it with `fork_turns: "none"` and provide the published head and base commits
+along with the review scope. Keep the implementation conversation out of its input.
+Fix findings and obtain a clean review of the final published head. Save the
+agent ID, reviewed commits, and result privately. Passing CI and the clean
+subagent review are required before merging. GitHub-hosted Codex review and
+public review-request comments are not part of this process.
+
 ## Review and merge dependency updates
 
 The hourly `dependencies.yml` workflow collects candidate manifests with
 read-only GitHub permissions. It never runs a model or merges a pull request.
-The Codex app performs reviews locally, using a fresh Codex subagent for each
-candidate. Keep the app and machine running for recurring reviews. This is a
+The current Codex session performs reviews locally, using a fresh Codex
+subagent for each candidate. Keep the app and machine running for recurring reviews. This is a
 local setup; forks need their own Codex task and GitHub authentication.
 
 The coordinator uses the existing local GitHub login for API reads and merges.
