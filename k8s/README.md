@@ -17,8 +17,8 @@ chooses a Linux node. The examples use the default `crw` namespace.
 | Connection | When to use it | MCP setting for `CRW_API_URL` |
 |---|---|---|
 | [Localhost](#localhost) | You have kubectl access and no certificate. | `http://127.0.0.1:3000` |
-| [Private HTTPS](#private-https-with-cert-manager) | You own a domain and can edit its DNS records. | `https://crw.example.com` |
-| [Self-signed HTTPS](#self-signed-https) | You control client trust or need a temporary test. | `https://crw.home.arpa` |
+| [Private HTTPS](#get-a-trusted-certificate) | You own a domain and can edit its DNS records. | `https://crw.example.com` |
+| [Self-signed HTTPS](#use-a-self-signed-certificate) | You control client trust or need a temporary test. | `https://crw.home.arpa` |
 
 ## Localhost
 
@@ -34,7 +34,7 @@ Keep the second command running. In another terminal, run
 table and leave `CRW_API_KEY` unset. Restart the forward when the pod changes.
 The browsers run in the cluster. This option creates no Service or `HTTPRoute`.
 
-## Private HTTPS with cert-manager
+## Get a trusted certificate
 
 Replace `crw.example.com` with a name under your domain. Point its private
 DNS record at your internal gateway. Keep ports 80 and 443 closed to the
@@ -98,7 +98,7 @@ kubectl -n gateway-system wait --for=condition=Ready certificate/crw --timeout=1
 
 Continue with [the gateway](#connect-the-gateway). cert-manager handles renewal.
 
-## Self-signed HTTPS
+## Use a self-signed certificate
 
 Use private DNS to point `crw.home.arpa` at the internal gateway. In a private
 directory outside the repository, generate a certificate with OpenSSL.
