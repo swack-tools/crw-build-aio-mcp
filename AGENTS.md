@@ -91,6 +91,14 @@ lists the sites that pass.
 - **Pull requests.** Every change goes through a pull request. Wait for the
   Codex review and CI, fix each finding, and ask for another review with a
   `@codex review` comment until it is clean, then squash-merge.
+- **Automated dependency updates.** For dependency pull requests selected by
+  `scripts/dependency-merge.py`, the independent reviewer in
+  `.github/workflows/dependencies.yml` replaces the Codex review requirement.
+  Its review must be clean and bound to the current head and base, and all
+  required CI checks must pass before automerge. The reviewer receives only
+  the dependency diff and review instructions, with no implementation session
+  history, GitHub credentials, or tools. Do not use a personal GitHub token to
+  request reviews. Other pull requests still follow the review rule above.
 
 ## Keeping the project working
 
