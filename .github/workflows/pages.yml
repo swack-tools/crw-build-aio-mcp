@@ -1,0 +1,35 @@
+name: Installation guide
+on:
+  push:
+    branches: [main]
+    paths: ['docs/install.md', 'docs/images/**', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['docs/install.md', 'docs/images/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+          mkdir _site
+          cp -R docs/images _site/
+          pandoc --standalone --toc --metadata pagetitle="Install AIO CRW" docs/install.md -o _site/index.html
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: _site
+  publish:
+    needs: guide
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
