@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   version:
-    runs-on: swack-tools-linux
+    runs-on: ubuntu-26.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       source: ${{ steps.version.outputs.source }}
@@ -55,8 +55,7 @@ jobs:
 
   bundle:
     needs: [version, images]
-    # Hosted: release-bundle.sh needs `docker compose`, which swack-tools-linux
-    # doesn't have.
+    # Hosted runners provide Docker Compose for the release bundle.
     runs-on: ubuntu-26.04
     env:
       REGISTRY: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/
