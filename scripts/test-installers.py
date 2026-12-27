@@ -165,7 +165,7 @@ class Installer(unittest.TestCase):
                 self.assertEqual(list(profile.glob('plugin-stage-*')),[])
                 if not failure:
                     self.assertEqual((profile/'plugin-commit').read_text(),'a'*40)
-                    self.assertTrue((root/'.claude/skills/crw').exists())
+                    self.assertTrue((root/'.claude/skills/crw-browser-act/SKILL.md').is_file())
                     # Reconfiguring from an older installer invalidates the downloaded commit.
                     (profile/'plugin-commit').write_text('a'*40)
                     subprocess.run(['node',str(root/'setup.cjs'),'--app=1','--no-marketplace',
