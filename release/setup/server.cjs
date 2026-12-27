@@ -3,8 +3,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {name,version} = require('./.claude-plugin/plugin.json')
 const settings = path.join(require('node:os').homedir(), '.config', name, 'endpoint')
-const endpoint = process.env.CRW_API_URL ||
-  (fs.existsSync(settings) ? fs.readFileSync(settings,'utf8').trim() : 'http://127.0.0.1:'+(name.endsWith('-nightly')?'3001':'3000'))
+const configured = fs.existsSync(settings) ? fs.readFileSync(settings,'utf8').trim() :
+  'http://127.0.0.1:'+(name.endsWith('-nightly')?'3001':'3000')
+const endpoint = process.env.CRW_API_URL || configured
+const storedKey = path.join(path.dirname(settings),'api-key')
+const sameServer = new URL(endpoint).href === new URL(configured).href
+const apiKey = process.env.CRW_API_KEY ??
+  (sameServer && fs.existsSync(storedKey) ? fs.readFileSync(storedKey,'utf8').trim() : '')
 // Only installer opt-ins have a refresh list. Never block the MCP handshake on a CLI.
 function checkUpdates() {
   if(!name.endsWith('-nightly')) return
@@ -62,7 +67,7 @@ async function respond(line) {
     const parsing = tool.name === 'crw_parse_file'
     const route = job ? '/v1/'+(job[2]||'extract')+'/'+encodeURIComponent(args.id) :
       parsing ? '/v2/parse' : '/v1/'+tool.name.slice(4)
-    const headers = process.env.CRW_API_KEY ? {authorization:'Bearer '+process.env.CRW_API_KEY} : {}
+    const headers = apiKey ? {authorization:'Bearer '+apiKey} : {}
     let body
     if(parsing) {
       const {contentBase64,filename,...options} = args

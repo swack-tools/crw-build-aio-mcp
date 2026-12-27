@@ -23,7 +23,13 @@ Keep all apps selected or choose a subset. The marketplace option starts
 checked. Clear it to skip marketplace registration and use the bundled
 plugin or a direct MCP connection. On Linux, press Enter for each checked
 choice or type `n` to skip it. Setup stores your selection of server under
-`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`.
+`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`. Enter an API key
+if your server requires one. Setup stores it in the same profile's `api-key`
+file in your user profile. On macOS and Linux, the file mode is 0600. The GUI hides the field, and terminal
+setup hides your input. A blank key preserves the saved key for the same URL;
+changing the URL clears it. Delete `api-key` to remove a saved credential.
+For unattended setup, pass the key through `CRW_SETUP_API_KEY`; avoid putting
+secrets in command arguments. `CRW_API_KEY` overrides the saved key at runtime.
 
 ## Set up macOS on Apple silicon
 

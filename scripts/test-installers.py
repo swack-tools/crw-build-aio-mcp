@@ -56,6 +56,54 @@ class Installer(unittest.TestCase):
             api.server_close()
             worker.join()
 
+    def test_persisted_auth(self):
+        received = []
+        class API(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(self.headers.get('Authorization'))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"success":true}')
+            def log_message(self,*args): pass
+        api = ThreadingHTTPServer(('127.0.0.1',0),API)
+        worker = threading.Thread(target=api.serve_forever,daemon=True)
+        worker.start()
+        try:
+            for version,name in [('1.2.3','aio-crw'),('0.0.0-nightly.20261227.1','aio-crw-nightly')]:
+                with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    env = dict(os.environ,HOME=tmp)
+                    for key in ['CRW_API_KEY','CRW_SETUP_API_KEY','CRW_API_URL']:
+                        env.pop(key,None)
+                    subprocess.run(['python3','scripts/plugin.py',version,tmp],check=True)
+                    (root/name).rename(root/'plugin')
+                    shutil.copy('release/setup/setup.cjs',root)
+                    endpoint = f'http://127.0.0.1:{api.server_port}'
+                    command = ['node',str(root/'setup.cjs'),'--app=1','--no-marketplace','--endpoint='+endpoint]
+                    result = subprocess.run(command,env=dict(env,CRW_SETUP_API_KEY='stored-secret'),
+                                            check=True,capture_output=True,text=True)
+                    self.assertNotIn('stored-secret',result.stdout+result.stderr)
+                    profile = root/'.config'/name
+                    self.assertEqual((profile/'api-key').read_text(),'stored-secret')
+                    if os.name != 'nt':
+                        self.assertEqual((profile/'api-key').stat().st_mode & 0o777,0o600)
+                    # Blank input preserves a same-server credential on upgrades.
+                    subprocess.run(command,env=env,check=True,capture_output=True)
+                    request = json.dumps({'id':1,'method':'tools/call','params':{
+                        'name':'crw_scrape','arguments':{'url':'https://example.com'}}})+'\n'
+                    for extra,expected in [({},'Bearer stored-secret'),({'CRW_API_KEY':'override'},'Bearer override'),
+                                           ({'CRW_API_URL':endpoint+'/other'},None)]:
+                        subprocess.run(['node',str(profile/'plugin/server.cjs')],env=dict(env,**extra),
+                                       input=request,text=True,check=True,capture_output=True)
+                        self.assertEqual(received[-1],expected)
+                    subprocess.run(command[:-1]+['--endpoint=https://different.example.com'],env=env,
+                                   check=True,capture_output=True)
+                    self.assertFalse((profile/'api-key').exists())
+        finally:
+            api.shutdown()
+            api.server_close()
+            worker.join()
+
     def test_channels(self):
         for version, name in [('1.2.3', 'aio-crw'), ('0.0.0-nightly.20261227.1', 'aio-crw-nightly')]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:

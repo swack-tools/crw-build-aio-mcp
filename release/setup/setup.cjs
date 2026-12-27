@@ -86,10 +86,17 @@ function install(target,marketplace) {
   }
 }
 async function setup() {
-  const ui = createInterface({input:process.stdin,output:process.stdout})
+  let hidden = false
+  const output = new (require('node:stream').Writable)({write(chunk,encoding,done) {
+    if(!hidden) process.stdout.write(chunk,encoding)
+    done()
+  }})
+  const ui = createInterface({input:process.stdin,output,terminal:!!process.stdin.isTTY})
   const args = process.argv.slice(2)
   const selected = []
   let marketplace = !args.includes('--no-marketplace')
+  let apiKey = process.env.CRW_SETUP_API_KEY
+  delete process.env.CRW_SETUP_API_KEY
   let endpoint = args.find(a=>a.startsWith('--endpoint='))?.slice(11)
   console.log('AIO CRW  '+version+'    •    Desktop setup')
   try {
@@ -101,6 +108,12 @@ async function setup() {
     if(!args.length) {
       marketplace = !/^n/i.test(await ui.question('[x] Add Swack Tools marketplace where supported  [Y/n] '))
       endpoint = await ui.question('Existing CRW URL (blank starts local Docker)  ')
+      if(endpoint) {
+        process.stdout.write('API key (hidden; blank keeps the key for the same server)  ')
+        hidden = true
+        try { apiKey = await ui.question('') }
+        finally { hidden = false; process.stdout.write('\n') }
+      }
     }
   } finally { ui.close() }
   const legacy = process.env.CRW_AIO_HOME || path.join(home,'Library/Application Support/crw-build-aio-mcp')
@@ -134,7 +147,15 @@ async function setup() {
   const url = new URL(endpoint)
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)
     throw Error('Use an HTTP or HTTPS base URL without credentials, query or fragment.')
-  save(path.join(dest,'endpoint'),url.href)
+  const endpointFile = path.join(dest,'endpoint')
+  const keyFile = path.join(dest,'api-key')
+  const previous = fs.existsSync(endpointFile) ? fs.readFileSync(endpointFile,'utf8') : ''
+  apiKey = apiKey?.trim()
+  if(apiKey && /[\r\n]/.test(apiKey)) throw Error('The API key must be a single line.')
+  // An old server's credential must never follow an endpoint change.
+  if(apiKey) save(keyFile,apiKey)
+  else if(previous !== url.href) fs.rmSync(keyFile,{force:true})
+  save(endpointFile,url.href)
   fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
   if(name.endsWith('-nightly')) {
     const clients = marketplace ? selected.map(i=>['agy','claude','codex'][i]) : []
