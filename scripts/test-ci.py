@@ -42,41 +42,6 @@ class WorkflowTests(unittest.TestCase):
         for image, key in json.loads(nightly["keys"]).items():
             self.assertNotEqual(key, json.loads(retry["keys"])[image])
 
-    def test_dependency_review_history(self):
-        sha = 'a'*40
-        for final, merges in [('APPROVED',True),('CHANGES_REQUESTED',False),('DISMISSED',True)]:
-            with self.subTest(final=final):
-                merged = []
-                def response(command,*args,**kwargs):
-                    route = next(arg for arg in command if arg.startswith('repos/'))[len('repos/test/repo/'):]
-                    if route=='pulls?state=open&base=main&per_page=100':
-                        data=[{'number':70,'user':{'login':'dependabot[bot]'}}]
-                    elif route=='pulls/70':
-                        data={'head':{'sha':sha,'repo':{'full_name':'test/repo'},'ref':'dependabot/docker/foo'},
-                              'base':{'ref':'main','sha':'base'},'draft':False,'state':'open',
-                              'user':{'login':'dependabot[bot]'},'changed_files':1,'mergeable_state':'clean'}
-                    elif route.startswith('pulls/70/files'):
-                        data=[{'status':'modified','filename':'docker/chrome-stealth/Dockerfile'}]
-                    elif route.startswith('issues/70/comments'):
-                        data=[{'user':{'login':'chatgpt-codex-connector[bot]'},'body':
-                          '<!-- codex-review-state:v1 '+json.dumps({'code_review':{'commit_sha':sha,
-                          'status':'completed','has_any_findings':False,'has_unresolved_findings':False}})+' -->'}]
-                    elif '/check-runs?' in route:
-                        data={'total_count':2,'check_runs':[{'name':name,'conclusion':'success',
-                            'app':{'slug':'github-actions'}} for name in ['patches','kubernetes']]}
-                    elif route=='commits/main': data={'sha':'base'}
-                    elif route.startswith('actions/workflows/cla.yml/runs?'):
-                        data={'workflow_runs':[{'conclusion':'success','pull_requests':[{'number':70,'head':{'sha':sha}}]}]}
-                    elif route.startswith('pulls/70/reviews?'):
-                        data=[[{'state':'CHANGES_REQUESTED','user':{'login':'reviewer'}},
-                               {'state':final,'user':{'login':'reviewer'}}]]
-                    elif route=='pulls/70/merge': merged.append(command); data={}
-                    else: raise AssertionError(route)
-                    return json.dumps(data).encode()
-                with patch.dict(os.environ,{'GITHUB_REPOSITORY':'test/repo'}), patch('subprocess.check_output',side_effect=response):
-                    runpy.run_path(str(ROOT/'scripts/dependency-merge.py'))
-                self.assertEqual(bool(merged),merges)
-
     def test_base_images(self):
         for dockerfile in [ROOT / ".devcontainer/Dockerfile", *ROOT.glob("docker/*/Dockerfile")]:
             for base in re.findall(r"^FROM\s+(\S+)", dockerfile.read_text(), re.M | re.I):

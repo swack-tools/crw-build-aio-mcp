@@ -3,20 +3,85 @@ on:
   schedule:
     - cron: '41 * * * *'
   workflow_dispatch:
-permissions:
-  actions: read
-  checks: read
-  contents: write
-  pull-requests: write
+permissions: {}
 concurrency: dependency-merge
 jobs:
-  review:
+  select:
     runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      prs: ${{ steps.plan.outputs.prs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 -I scripts/dependency-merge.py
+      - id: plan
+        run: python3 -I scripts/dependency-merge.py select candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-candidates
+          path: candidates/
+          retention-days: 7
+  cleanroom:
+    needs: select
+    if: needs.select.outputs.prs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.select.outputs.prs) }}
+    steps:
+      # Main only. Never check out the PR or run its configuration.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controller
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependency-candidates
+          path: candidates
+      - name: Install the pinned reviewer (no model credentials)
+        working-directory: controller/.github/reviewer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/@anthropic-ai/claude-code/install.cjs
+          node_modules/.bin/claude --version
+      - name: Review in a fresh, tool-free process
+        run: python3 -I controller/scripts/dependency-merge.py review "candidates/$PR.json" "receipts/$PR.json"
+        env:
+          PR: ${{ matrix.pr }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cleanroom-${{ matrix.pr }}
+          path: receipts/
+          if-no-files-found: error
+          retention-days: 7
+  merge:
+    needs: [select, cleanroom]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cleanroom-*
+          path: receipts
+          merge-multiple: true
+      - run: python3 -I scripts/dependency-merge.py merge receipts
         env:
           GH_TOKEN: ${{ github.token }}

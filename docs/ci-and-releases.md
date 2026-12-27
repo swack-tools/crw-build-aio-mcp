@@ -40,10 +40,37 @@ as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 ## Secrets
 
 The workflows use the swack-tools organization secrets `DOCKERHUB_USERNAME`,
-`DOCKERHUB_TOKEN`, and `APPLE_*`. Without the Apple secrets, a release still ships,
-unsigned. If Apple refuses the notarization login, for example because the
-app-specific password in `APPLE_APP_PASSWORD` expired, the release ships signed
-but not notarized, and the run shows a warning.
+`DOCKERHUB_TOKEN`, and `APPLE_*`. A release requires the Apple signing certificate,
+its password, team name and ID, Apple ID, and app-specific password. Missing or
+expired credentials stop publication. CI signs and notarizes the ARM64 disk
+image, staples its ticket, and checks it with Gatekeeper before uploading it.
+
+## Review and merge dependency updates
+
+The hourly `dependencies.yml` workflow gives each Dependabot update to an
+independent reviewer in a clean room. It uses the organization secret
+`CLAUDE_CODE_OAUTH_TOKEN` to run Claude Code in a new, empty directory. No personal
+GitHub token or review-request comment is needed. Results appear in the Actions
+summary and the `cleanroom-*` artifacts, under the Actions workflow identity.
+
+The reviewer receives complete before and after files and their diff, without
+the original conversation. It has no shell, file, network, or MCP tools.
+The workflow never checks out or executes a pull request. A separate job holds
+merge permissions and requires a completed review with no findings, passing
+checks, and the same base and head commits. The result is bound to the policy,
+workflow run, attempt, and payload checksum. Comments cannot approve a merge.
+
+Automatic merging accepts only pinned action-reference or image-reference
+substitutions from Dependabot. It preserves the action or image repository and
+checks action commits against that upstream repository. Other changes need the
+normal review process. Missing compatibility evidence can block an update,
+including a major version change; inspect the review artifact before proceeding.
+
+Enable an active branch ruleset for `main` with the required checks `patches`
+and `kubernetes`, and require branches to be up to date. The merge job reads
+the active rules through the metadata API and refuses to run without this rule. It also respects outstanding change requests. One
+update can merge per run; other updates get a fresh review against the new base.
+Dependabot must rebase outdated branches before their checks can qualify.
 
 ## Create a release
 
@@ -58,12 +85,14 @@ rest. Its notes come from `.github/release-notes.md`, and the disk image's READM
 comes from `release/README.txt`.
 
 Every `v*` tag you push starts a release, even without the recipe. To retry a failed
-run, or to replace a release that shipped without notarization, build the same tag
-again:
+run whose release remains a draft, build the same tag again:
 
 ```sh
 gh workflow run release.yml -f tag=v0.1.0
 ```
 
-That run replaces the release's disk image and notes, and moves the `latest` image
-tags to that version, so use it only for the newest tag.
+Publication checks all seven native installers, three plugin archives, and their
+checksums. Published releases are immutable: use a new version for a correction.
+Nightly runs create a unique prerelease tag and release, leave the stable release
+marked as latest, and advance `plugins-nightly` after publication. Stable releases
+advance `plugins-stable`.
