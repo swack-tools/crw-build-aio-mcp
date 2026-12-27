@@ -95,6 +95,11 @@ open the extracted folder in a terminal and run `agy plugin install .`
 
 ![Download and install an Antigravity plugin](images/agy.svg)
 
+Open **Plugins → Marketplace** to browse the client catalog. The following
+screenshot shows that screen. Use the direct installation for AIO CRW.
+
+![Antigravity Plugins Marketplace screen](images/antigravity-marketplace.png)
+
 ## Verify and update
 
 Restart the selected apps. In a new conversation, ask the agent to use
@@ -103,7 +108,7 @@ If tools are missing, check that the app can run `node` and reach your endpoint.
 
 Each successful nightly publishes a new plugin version and moves the
 `plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
-nightly installer checks for updates to enabled Claude Code and Codex plugins
+nightly installer checks for updates to enabled Claude Code, Codex, and Antigravity plugins
 on the first connection each day. Restart the app to load updates. Delete
 `~/.config/aio-crw-nightly/refresh.json` to stop these checks. For standalone
 plugins, enable automatic updates in your client where available. To refresh manually, run the pair of
@@ -117,8 +122,6 @@ codex plugin marketplace upgrade swack-tools-community
 codex plugin add aio-crw-nightly@swack-tools-community
 ```
 
-With marketplace setup enabled, the nightly installer checks enabled Claude,
-Codex, and Antigravity plugins on the first connection each day. Antigravity
-refreshes its direct GitHub installation. Restart the client after an update.
+Antigravity refreshes its direct GitHub installation. Restart the client after an update.
 For direct installations with marketplace setup turned off, or new Docker images,
 run the latest installer again.
