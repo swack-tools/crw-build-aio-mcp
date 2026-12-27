@@ -35,6 +35,11 @@ def ref_line(line, workflow):
     return re.fullmatch(pattern, line, 0 if workflow else re.I)
 
 
+def image_repository(reference):
+    # Only the final path component can carry a tag; registries may have ports.
+    return reference.rsplit(':', 1)[0] if ':' in reference.rsplit('/', 1)[-1] else reference
+
+
 def dependency_only(before, after, workflow):
     old, new = before.splitlines(), after.splitlines()
     changed = False
@@ -50,7 +55,7 @@ def dependency_only(before, after, workflow):
             if workflow:
                 if previous[2] != current[2]:
                     return False
-            elif (previous[2].rsplit(':', 1)[0] != current[2].rsplit(':', 1)[0]
+            elif (image_repository(previous[2]) != image_repository(current[2])
                   or previous[4] != current[4]):
                 return False
             changed = True
