@@ -53,9 +53,9 @@ leaving the choice to the user or suggesting they do it by hand.
    ]'
    ```
 
-   The script uses the k3s deployment by default. Set `CRW_EXEC=docker` when
-   using a local Docker stack; `CRW_EXEC=k8s` selects the estate deployment
-   explicitly.
+   The script uses the current Kubernetes context and the `crw` namespace.
+   Set `CRW_NAMESPACE` to match your install. For a local Docker stack, set
+   `CRW_EXEC=docker`.
 
 3. **Read the answer, and fix a step if needed.** A validation message in the
    printed text, such as one asking for a valid value, means a step missed;

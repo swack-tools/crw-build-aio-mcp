@@ -1,0 +1,5 @@
+apiVersion: v2
+name: crw
+description: CRW with Chrome, Camoufox and SearXNG
+version: 0.1.0
+appVersion: "0.0.7"

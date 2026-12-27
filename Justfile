@@ -179,3 +179,25 @@ test-stealth-codex:
 # Ask agy to scrape through each tier via the crw MCP server (needs an allow rule, see docs/build-from-source.md)
 test-stealth-antigravity:
     scripts/test-agent.sh antigravity
+
+# Install or upgrade the full stack in the current Kubernetes context
+k8s-up:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    args=(--set-file settings=config/searxng/settings.yml)
+    if [[ -n "${CRW_K8S_VALUES:-}" ]]; then args+=(-f "$CRW_K8S_VALUES"); fi
+    if [[ -n "${CRW_TZ:-}" ]]; then args+=(--set-string "timezone=$CRW_TZ"); fi
+    helm upgrade --install crw ./k8s --namespace "${CRW_NAMESPACE:-crw}" --create-namespace \
+      "${args[@]}" --wait --timeout 15m
+
+# Connect local MCP clients to the pod until interrupted
+k8s-forward:
+    kubectl -n "${CRW_NAMESPACE:-crw}" port-forward --address 127.0.0.1 deployment/crw "${CRW_HOST_PORT:-3000}:3000"
+
+# Remove only the Helm release, keeping its namespace
+k8s-down:
+    helm uninstall crw --namespace "${CRW_NAMESPACE:-crw}" --wait
+
+# Validate the chart without a cluster
+k8s-test:
+    scripts/test-k8s.sh

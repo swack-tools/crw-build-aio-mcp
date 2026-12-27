@@ -1,0 +1,184 @@
+{{- $name := .Release.Name }}
+{{- $tag := default .Chart.AppVersion .Values.tag }}
+{{- $settings := required "Pass --set-file settings=config/searxng/settings.yml" .Values.settings }}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (printf "%s-search" $name) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-search
+data:
+  key: {{ if $secret }}{{ $secret.data.key | quote }}{{ else }}{{ randAlphaNum 64 | b64enc | quote }}{{ end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-search
+data:
+  settings.yml: |
+{{ $settings | indent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw
+  template:
+    metadata:
+      labels: *labels
+      annotations:
+        checksum/settings: {{ sha256sum $settings | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+{{ merge (dict "kubernetes.io/os" "linux") .Values.nodeSelector | toYaml | indent 8 }}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: chrome-version
+          image: &chrome "{{ .Values.imagePrefix }}chrome-stealth:{{ $tag }}"
+          command: [sh, -ec]
+          args:
+            - |
+              version=$(google-chrome-stable --version)
+              major=$(echo "$version" | grep -oE '[0-9]+\.' | head -1 | tr -d .)
+              test -n "$major"
+              echo "$major" > /version/major
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: version, mountPath: /version}
+      containers:
+        - name: crw
+          image: "{{ .Values.imagePrefix }}crw:{{ $tag }}"
+          command: [sh, -ec]
+          args:
+            - |
+              major=$(cat /version/major)
+              export CRW_CRAWLER__USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
+              exec crw-server
+          env:
+            - {name: CRW_SERVER__HOST, value: "127.0.0.1"}
+            - {name: CRW_SEARCH__SEARXNG_URL, value: "http://127.0.0.1:8080"}
+            - {name: RUST_LOG, value: "info"}
+            - {name: CRW_CONFIG, value: "config.docker"}
+            - {name: CRW_RENDERER__CHROME_POOL__SIZE, value: "4"}
+            - {name: CRW_RENDERER__IMPERSONATED__ENABLED, value: "true"}
+            - {name: CRW_RENDERER__CAMOUFOX__BASE_URL, value: "http://127.0.0.1:9377"}
+            - {name: CRW_RENDERER__MODE, value: "chrome"}
+            - {name: CRW_RENDERER__CAMOUFOX__INCLUDE_IN_AUTO, value: "true"}
+            - {name: CRW_RENDERER__RENDER_JS_DEFAULT, value: "true"}
+            - {name: CRW_RENDERER__CHROME_FAST_READY, value: "true"}
+            - {name: CRW_RENDERER__CHROME_SPA_SELECTOR_MAX_MS, value: "3000"}
+            - {name: CRW_CHROME_RESTART_ON_WALLED_RESET, value: "true"}
+            - {name: CRW_RENDERER__CHROME_INTERCEPT_RESOURCES, value: "false"}
+            - {name: CRW_RENDERER__CHROME_CONTEXT_POOL_ENABLED, value: "false"}
+            - {name: CRW_RENDERER__CHROME__WS_URL, value: "ws://127.0.0.1:9222"}
+            - {name: CRW_RENDERER__CHROME_CHALLENGE_MAX_RETRIES, value: "8"}
+            - {name: CRW_RENDERER__CHROME_NAV_BUDGET_MS, value: "40000"}
+          securityContext: &readonly
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: version, mountPath: /version, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+        - name: chrome-stealth
+          image: *chrome
+          securityContext: *restricted
+          env:
+            - &timezone {name: TZ, value: {{ .Values.timezone | quote }}}
+            - {name: CHROME_WEBGL, value: "off"}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1536Mi}
+          volumeMounts:
+            - {name: chrome-shm, mountPath: /dev/shm}
+          # CRW listens on loopback and its image has no HTTP client.
+          readinessProbe:
+            exec:
+              command: [sh, -ec, "curl -fsS http://127.0.0.1:9222/json/version && curl -fsS http://127.0.0.1:3000/health"]
+            timeoutSeconds: 5
+        - name: camofox
+          image: "{{ .Values.imagePrefix }}camofox:{{ $tag }}"
+          securityContext: *restricted
+          env:
+            - *timezone
+            - {name: CAMOFOX_PORT, value: "9377"}
+            - {name: CAMOFOX_CRASH_REPORT_ENABLED, value: "false"}
+            - {name: MAX_OLD_SPACE_SIZE, value: "512"}
+            - {name: XDG_CACHE_HOME, value: /home/camofox/.cache}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: fox-shm, mountPath: /dev/shm}
+          readinessProbe:
+            exec:
+              command: [curl, -fsS, "http://127.0.0.1:9377/health"]
+            timeoutSeconds: 5
+        - name: searxng
+          image: "{{ .Values.imagePrefix }}searxng:{{ $tag }}"
+          securityContext: *readonly
+          env:
+            - {name: SEARXNG_BASE_URL, value: "http://127.0.0.1:8080/"}
+            - name: SEARXNG_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $name }}-search, key: key}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: settings, mountPath: /etc/searxng/settings.yml, subPath: settings.yml, readOnly: true}
+            - {name: cache, mountPath: /var/cache/searxng}
+            - {name: search-tmp, mountPath: /tmp}
+          readinessProbe:
+            exec:
+              command: [wget, -q, --spider, "http://127.0.0.1:8080/healthz"]
+            timeoutSeconds: 5
+      volumes:
+        - name: settings
+          configMap: {name: {{ $name }}-search}
+        - {name: version, emptyDir: {}}
+        - {name: scratch, emptyDir: {sizeLimit: 2Gi}}
+        - {name: chrome-shm, emptyDir: {medium: Memory, sizeLimit: 512Mi}}
+        - {name: fox-shm, emptyDir: {medium: Memory, sizeLimit: 1Gi}}
+        - {name: search-tmp, emptyDir: {medium: Memory, sizeLimit: 64Mi}}
+        - {name: cache, emptyDir: {medium: Memory, sizeLimit: 128Mi}}

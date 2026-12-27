@@ -6,16 +6,11 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 
-# k8s is the estate deployment. Set CRW_EXEC=docker for a local Docker stack.
-# The k8s path sends browser-act.js over stdin because kubectl exec cannot copy
-# a host file into the pod; node - still receives the steps as its first arg.
+# Use the same context and namespace as just k8s-up.
 case "${CRW_EXEC:-k8s}" in
   k8s)
     steps="${1:?usage: browser-act.sh '<steps JSON>'}"
-    # ssh concatenates command arguments before handing them to the remote
-    # shell, so quote the JSON explicitly rather than exposing its contents.
-    quoted_steps="$(printf '%q' "$steps")"
-    exec ssh winrarhost1 "sudo k3s kubectl -n crw exec -i deploy/crw -c chrome-stealth -- node - $quoted_steps" < "$here/browser-act.js"
+    exec kubectl -n "${CRW_NAMESPACE:-crw}" exec -i deployment/crw -c chrome-stealth -- node - "$steps" < "$here/browser-act.js"
     ;;
   docker)
     container="$(docker ps --filter 'name=chrome-stealth' --format '{{.Names}}' | head -1)"
