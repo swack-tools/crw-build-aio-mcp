@@ -47,14 +47,20 @@ def review(number):
             or any(c['conclusion'] not in ('success', 'skipped') for c in runs)
             or pr['mergeable_state'] != 'clean' or pr['base']['sha'] != api('commits/main')['sha']):
         return
-    # CLA action records a commit status, independently of its target-branch workflow.
-    statuses = api(f'commits/{sha}/status')['statuses']
-    latest = {}
-    for status in statuses:
-        latest.setdefault(status['context'], status['state'])
-    if not any('cla' in context.lower() and state == 'success' for context, state in latest.items()):
+    # Dependabot is explicitly allowlisted by cla.yml; the action emits no commit
+    # status in that case. Require its successful target-branch workflow instead.
+    cla_runs = api(f'actions/workflows/cla.yml/runs?head_sha={sha}&event=pull_request_target&per_page=100')['workflow_runs']
+    if not any(run['conclusion']=='success' and any(
+            p['number']==number and p['head']['sha']==sha for p in run['pull_requests']) for run in cla_runs):
         return
-    if any(r['state'] == 'CHANGES_REQUESTED' for r in api(f'pulls/{number}/reviews')):
+    reviews = json.loads(subprocess.check_output(
+        ['gh', 'api', '--paginate', '--slurp', f'repos/{repo}/pulls/{number}/reviews?per_page=100']))
+    latest = {}
+    for page in reviews:
+        for decision in page:
+            if decision['state'] in ('APPROVED','CHANGES_REQUESTED','DISMISSED'):
+                latest[decision['user']['login']] = decision['state']
+    if 'CHANGES_REQUESTED' in latest.values():
         return
     api(f'pulls/{number}/merge', '-X', 'PUT', '-f', 'merge_method=squash', '-f', 'sha='+sha)
 

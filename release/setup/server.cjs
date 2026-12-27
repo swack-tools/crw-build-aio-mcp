@@ -28,8 +28,16 @@ const tools = ['scrape','search','map','crawl'].map(method => {
   return {name: 'crw_'+method, description: 'CRW '+method+' using the configured API',
     inputSchema: {type:'object',properties:{[field]:{type:'string'}},required:[field],additionalProperties:true}}
 })
-tools.push({name:'crw_check_crawl_status',description:'Read asynchronous crawl status and results',
-  inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']}})
+for(const operation of ['check_crawl_status','check_extract_status','cancel_extract']) {
+  tools.push({name:'crw_'+operation,description:'CRW '+operation+' using a job ID',
+    inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']}})
+}
+tools.push({name:'crw_extract',description:'Start structured extraction from URLs; poll crw_check_extract_status for results',
+  inputSchema:{type:'object',properties:{urls:{type:'array',items:{type:'string'}},prompt:{type:'string'},
+    schema:{type:'object'}},required:['urls'],additionalProperties:true}})
+tools.push({name:'crw_parse_file',description:'Parse a PDF supplied as base64 to markdown or structured content',
+  inputSchema:{type:'object',properties:{contentBase64:{type:'string'},filename:{type:'string'},
+    formats:{type:'array',items:{type:'string'}}},required:['contentBase64'],additionalProperties:true}})
 async function respond(line) {
   let id = null
   const write = payload => console.log(JSON.stringify({jsonrpc:'2.0',id,...payload}))
@@ -45,14 +53,30 @@ async function respond(line) {
     if (req.method === 'tools/list') return write({result:{tools}})
     if (req.method !== 'tools/call') return write({error:{code:-32601,message:'Unknown method'}})
     const tool = tools.find(t => t.name === params.name)
-    if (!tool || typeof params.arguments?.[tool.inputSchema.required[0]] !== 'string')
+    const args = params.arguments || {}
+    if (!tool || (tool.name==='crw_extract' ?
+        !Array.isArray(args.urls) || !args.urls.length || args.urls.some(u=>typeof u!=='string') :
+        typeof args[tool.inputSchema.required[0]] !== 'string'))
       return write({error:{code:-32602,message:'Invalid tool or arguments'}})
-    const polling = tool.name === 'crw_check_crawl_status'
-    const route = polling ? 'crawl/'+encodeURIComponent(params.arguments.id) : tool.name.slice(4)
-    const res = await fetch(endpoint.replace(/\/$/,'')+'/v1/'+route,{
-      method:polling?'GET':'POST',redirect:'error',signal:AbortSignal.timeout(120000),
-      headers:{'content-type':'application/json',...(process.env.CRW_API_KEY ?
-        {authorization:'Bearer '+process.env.CRW_API_KEY}:{})},body:polling?undefined:JSON.stringify(params.arguments)})
+    const job = tool.name.match(/^crw_(check_(crawl|extract)_status|cancel_extract)$/)
+    const parsing = tool.name === 'crw_parse_file'
+    const route = job ? '/v1/'+(job[2]||'extract')+'/'+encodeURIComponent(args.id) :
+      parsing ? '/v2/parse' : '/v1/'+tool.name.slice(4)
+    const headers = process.env.CRW_API_KEY ? {authorization:'Bearer '+process.env.CRW_API_KEY} : {}
+    let body
+    if(parsing) {
+      const {contentBase64,filename,...options} = args
+      body = new FormData()
+      body.append('file',new Blob([Buffer.from(contentBase64,'base64')],{type:'application/pdf'}),filename||'document.pdf')
+      body.append('options',JSON.stringify(options))
+    } else if(!job) {
+      headers['content-type'] = 'application/json'
+      body = JSON.stringify(args)
+      if(tool.name==='crw_extract') headers.prefer = 'respond-async'
+    }
+    const res = await fetch(endpoint.replace(/\/$/,'')+route,{
+      method:job?(tool.name==='crw_cancel_extract'?'DELETE':'GET'):'POST',
+      redirect:'error',signal:AbortSignal.timeout(120000),headers,body})
     write({result:{isError:!res.ok,content:[{type:'text',text:await res.text()}]}})
   } catch (e) { write({error:{code:-32603,message:e.message}}) }
 }

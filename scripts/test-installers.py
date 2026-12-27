@@ -6,9 +6,56 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Installer(unittest.TestCase):
+    def test_adapter_routes(self):
+        received = []
+        class API(BaseHTTPRequestHandler):
+            def handle_request(self):
+                body = self.rfile.read(int(self.headers.get('Content-Length',0)))
+                received.append((self.command,self.path,{k.lower():v for k,v in self.headers.items()},body))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"success":true}')
+            do_POST = do_GET = do_DELETE = handle_request
+            def log_message(self,*args): pass
+        api = ThreadingHTTPServer(('127.0.0.1',0),API)
+        worker = threading.Thread(target=api.serve_forever,daemon=True)
+        worker.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / '.claude-plugin').mkdir()
+                (root / '.claude-plugin/plugin.json').write_text('{"name":"aio-crw","version":"1.2.3"}')
+                shutil.copy('release/setup/server.cjs',root)
+                calls = [('crw_extract',{'urls':['https://example.com'],'schema':{'type':'object'}}),
+                         ('crw_check_extract_status',{'id':'job/1'}),
+                         ('crw_cancel_extract',{'id':'job/1'}),
+                         ('crw_check_crawl_status',{'id':'job/2'}),
+                         ('crw_parse_file',{'contentBase64':'JVBERi0=','filename':'test.pdf','formats':['markdown']})]
+                requests = ''.join(json.dumps({'id':i,'method':'tools/call',
+                    'params':{'name':name,'arguments':args}})+'\n' for i,(name,args) in enumerate(calls))
+                env = dict(os.environ,HOME=tmp,CRW_API_URL=f'http://127.0.0.1:{api.server_port}',CRW_API_KEY='test-key')
+                output = subprocess.check_output(['node',str(root/'server.cjs')],env=env,input=requests,text=True)
+                self.assertEqual(len(output.splitlines()),5)
+                self.assertTrue(all(not json.loads(line)['result']['isError'] for line in output.splitlines()))
+                routes = {(method,route):(headers,body) for method,route,headers,body in received}
+                self.assertEqual(set(routes),{('POST','/v1/extract'),('GET','/v1/extract/job%2F1'),
+                    ('DELETE','/v1/extract/job%2F1'),('GET','/v1/crawl/job%2F2'),('POST','/v2/parse')})
+                self.assertEqual(routes[('POST','/v1/extract')][0]['prefer'],'respond-async')
+                headers,body = routes[('POST','/v2/parse')]
+                self.assertTrue(headers['content-type'].startswith('multipart/form-data;'))
+                self.assertIn(b'%PDF-',body)
+                self.assertIn(b'"formats":["markdown"]',body)
+                self.assertTrue(all(headers['authorization']=='Bearer test-key' for headers,_ in routes.values()))
+        finally:
+            api.shutdown()
+            api.server_close()
+            worker.join()
+
     def test_channels(self):
         for version, name in [('1.2.3', 'aio-crw'), ('0.0.0-nightly.20261227.1', 'aio-crw-nightly')]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +121,7 @@ class Installer(unittest.TestCase):
                     output = subprocess.check_output([server['command'], *args], env=env, input=requests, text=True)
                     init, listing = map(json.loads, output.splitlines())
                     self.assertEqual(init['result']['serverInfo'], dict(name=name, version=version))
-                    self.assertEqual(len(listing['result']['tools']), 5)
+                    self.assertEqual(len(listing['result']['tools']), 9)
 
 
 if __name__ == '__main__':
