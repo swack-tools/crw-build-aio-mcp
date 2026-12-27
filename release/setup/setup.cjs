@@ -1,0 +1,103 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const {spawnSync} = require('node:child_process')
+const {createInterface} = require('node:readline/promises')
+const home = os.homedir()
+const win = process.platform === 'win32'
+const market = 'swack-tools/ai-plugin-marketplace'
+const catalog = 'swack-tools-community'
+const plugin = path.join(__dirname,'plugin')
+const {name,version} = require('./plugin/.claude-plugin/plugin.json')
+const dest = path.join(home,'.config',name)
+const choices = ['Antigravity','Claude Desktop','ChatGPT Desktop']
+function run(command,...args) {
+  const result = spawnSync(command,args,{stdio:'inherit',windowsHide:true})
+  if(result.status !== 0) throw Error(command+' '+args.join(' ')+' failed. Check the CLI and PATH.')
+}
+function register(command,source) {
+  const list = spawnSync(command,['plugin','marketplace','list'],{encoding:'utf8'})
+  if(list.error?.code === 'ENOENT' && command === 'claude') return false
+  if(list.stdout?.includes(catalog)) run(command,'plugin','marketplace',command==='claude'?'update':'upgrade',catalog)
+  else run(command,'plugin','marketplace','add',source)
+  return true
+}
+function save(file,text) {
+  fs.mkdirSync(path.dirname(file),{recursive:true})
+  const tmp = file+'.'+process.pid+'.tmp'
+  fs.writeFileSync(tmp,text,{mode:0o600,flag:'wx'})
+  fs.renameSync(tmp,file)
+}
+function desktop() {
+  const dir = win ? process.env.APPDATA : path.join(home,process.platform === 'darwin' ?
+    'Library/Application Support' : '.config')
+  const file = path.join(dir,'Claude','claude_desktop_config.json')
+  const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {}
+  data.mcpServers ??= {}
+  data.mcpServers[name] = {command:process.execPath,args:[path.join(dest,'plugin','server.cjs')]}
+  save(file,JSON.stringify(data,null,2)+'\n')
+}
+function install(target,marketplace) {
+  if(target===0) {
+    run('agy','plugin','install',path.join(dest,'plugin'))
+    if(marketplace) console.log('Antigravity uses direct installs. See https://ai.swacktech.com/ for more plugins.')
+  }
+  if(target===1) {
+    desktop()
+    if(marketplace) {
+      console.log('In Claude Desktop open Customize > Plugins > Add marketplace and enter '+market)
+      if(!register('claude',market)) return
+      run('claude','plugin','install',name+'@'+catalog)
+    }
+  }
+  if(target===2) {
+    if(marketplace) {
+      register('codex','https://github.com/'+market+'.git')
+      run('codex','plugin','add',name+'@'+catalog)
+    } else run('codex','mcp','add',name,'--',process.execPath,path.join(dest,'plugin','server.cjs'))
+  }
+}
+async function setup() {
+  const ui = createInterface({input:process.stdin,output:process.stdout})
+  const args = process.argv.slice(2)
+  const selected = []
+  let marketplace = !args.includes('--no-marketplace')
+  let endpoint = args.find(a=>a.startsWith('--endpoint='))?.slice(11)
+  console.log('AIO CRW  '+version+'    •    Desktop setup')
+  try {
+    for(const [i,title] of choices.entries()) {
+      if(args.length ? args.includes('--app='+i) :
+          !/^n/i.test(await ui.question('[x] '+title+'  [Y/n] '))) selected.push(i)
+    }
+    if(!selected.length) throw Error('Select at least one app.')
+    if(!args.length) {
+      marketplace = !/^n/i.test(await ui.question('[x] Add Swack Tools marketplace where supported  [Y/n] '))
+      endpoint = await ui.question('Existing CRW URL (blank starts local Docker)  ')
+    }
+  } finally { ui.close() }
+  if(!endpoint) {
+    const payload = path.join(dest,'payload')
+    fs.cpSync(path.join(__dirname,'payload'),payload,{recursive:true})
+    const compose = ['compose','-p',name,'-f',path.join(payload,'docker-compose.yml')]
+    const port = name.endsWith('-nightly') ? '3001' : '3000'
+    Object.assign(process.env,{CRW_HOST_PORT:port,CRW_BIND_ADDRESS:'127.0.0.1',
+      CRW_TZ:Intl.DateTimeFormat().resolvedOptions().timeZone})
+    const key = path.join(dest,'searxng-key')
+    if(!fs.existsSync(key)) save(key,require('node:crypto').randomBytes(32).toString('hex'))
+    process.env.SEARXNG_SECRET_KEY = fs.readFileSync(key,'utf8')
+    run('docker',...compose,'pull')
+    run('docker',...compose,'up','-d','--wait')
+    endpoint = 'http://127.0.0.1:'+port
+  }
+  const url = new URL(endpoint)
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)
+    throw Error('Use an HTTP or HTTPS base URL without credentials, query or fragment.')
+  save(path.join(dest,'endpoint'),url.href)
+  fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
+  for(const target of selected) {
+    try { install(target,marketplace) }
+    catch(e) { console.error(choices[target]+': '+e.message); process.exitCode = 1 }
+  }
+  console.log('Restart the selected apps and check for '+name+'.')
+}
+setup().catch(e=>{ console.error(e.message); process.exitCode=1 })

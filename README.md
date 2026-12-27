@@ -36,34 +36,125 @@ browser in well under a second, or `renderJs: false` to use plain HTTP. Either
 returns a page that draws its content with JavaScript, such as a shop's product
 grid, as an empty shell, so check that the result carries what you need.
 
-## Get started
+## Install AIO CRW
 
-You need an Apple silicon Mac with Docker running, either OrbStack or Docker
-Desktop.
+Choose **AIO CRW** for stable releases or **AIO CRW - Nightly** for daily builds.
+Open [Releases](https://github.com/swack-tools/crw-build-aio-mcp/releases).
+Use the latest stable tag or the newest nightly prerelease. Download one package
+for your processor into an empty folder. Compare its SHA-256 hash with `SHA256SUMS`
+from the same release. Use `Get-FileHash` on Windows, `shasum -a 256` on macOS,
+or `sha256sum` on Linux.
 
-1. Download the disk image from the
-   [latest release](https://github.com/swack-tools/crw-build-aio-mcp/releases/latest)
-   and open it.
-1. In Terminal, run the installer:
+Install Node.js 22 or later. For Linux, install a distribution package that
+provides `nodejs` 22 or later. Install the command-line tools for the apps
+you want to use. Quit the desktop apps before setup.
 
-   ```sh
-   /Volumes/crw-build-aio-mcp/install.sh
-   ```
+### Choose a server and apps
 
-   The installer pulls about 10 GB of images from Docker Hub, starts the stack,
-   and registers the MCP server. It shows each config change and asks before
-   applying it.
+Enter your existing CRW base URL, such as `https://crw.example.com`, to use
+Kubernetes
+without starting local containers. Leave the field blank to pull about 10 GB
+of images and start Docker Compose. Start Docker first for this option.
+Stable uses port 3000 and nightly uses 3001. Both listen on the loopback address.
 
-1. Check that all three tiers work:
+Keep all apps selected or choose a subset. The marketplace option starts
+checked. Clear it to skip marketplace registration and use the bundled
+plugin or a direct MCP connection. In a terminal press Enter for each checked
+choice or type `n` to skip it. Setup stores your selection of server under
+`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`.
 
-   ```sh
-   crw-aio test
-   ```
+### Set up macOS on Apple silicon
 
-   If your shell can't find `crw-aio`, add `~/.local/bin` to your `PATH`.
+Open the signed disk image on macOS 14 or later. Double-click **Install AIO CRW**,
+choose your apps, enter the server address, and click **Install**. Wait for
+the result before ejecting the disk.
 
-For the details, see [Install from a release](docs/install.md). On Linux, or to
-compile everything yourself, see [Build from source](docs/build-from-source.md).
+![Mac installer with the three apps and marketplace selected](docs/images/mac.png)
+
+### Windows
+
+Choose the ARM64 MSI for Windows on Arm or the AMD64 MSI for Intel and AMD
+computers. Double-click the MSI. Open **AIO CRW Setup** from Start if the
+terminal doesn't appear. Follow the prompts as your usual user.
+
+![Windows setup prompt guide](docs/images/windows.svg)
+
+### Ubuntu and Debian
+
+Choose the DEB matching `dpkg --print-architecture`. In the download folder,
+install the package and run setup as your own user. For a nightly package,
+replace `aio-crw-setup` with `aio-crw-nightly-setup` on either Linux distribution.
+
+```sh
+sudo apt install ./aio-crw-*.deb
+aio-crw-setup
+```
+
+![Example of choosing Codex on Debian](docs/images/ubuntu.svg)
+
+### Fedora and RHEL
+
+Choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
+Run the following commands in the download folder.
+
+```sh
+sudo dnf install ./aio-crw-*.rpm
+aio-crw-setup
+```
+
+![Example of choosing Antigravity on Fedora](docs/images/fedora.svg)
+
+### Set up Claude
+
+Setup adds a local MCP server to `claude_desktop_config.json`.
+With the marketplace option, setup also uses the Claude Code command-line tool if available.
+To add the catalog in Claude Desktop, open **Customize → Plugins → Add →
+Add marketplace → Add from GitHub**. Enter `swack-tools/ai-plugin-marketplace`.
+Choose your channel and click **Install**. Your organization might require approval.
+
+![Add the catalog and install a plugin in Claude](docs/images/claude.svg)
+
+### Set up Codex
+
+Setup uses the local Codex command-line tool. Open **Plugins**, select `Swack Tools Community`,
+and check your channel. If you skipped the catalog, run `codex mcp list` to
+check the direct connection. For a managed workspace, ask an administrator about
+[marketplace import](https://help.openai.com/en/articles/20001504).
+A local installation can't grant workspace permissions.
+
+![Add the marketplace in Codex and choose nightly](docs/images/codex.svg)
+
+### Antigravity
+
+Setup runs `agy plugin install` on the bundled directory. The command-line tool supports
+direct installation. To browse more plugins, visit the [marketplace](https://ai.swacktech.com/).
+For manual installation, extract your channel's Antigravity ZIP from Releases,
+open the extracted folder in a terminal and run `agy plugin install .`
+
+![Download and install an Antigravity plugin](docs/images/agy.svg)
+
+### Verify and update
+
+Restart the selected apps. In a new conversation, ask the agent to use
+`crw_scrape` on `https://example.com` and report the title. Expect **Example Domain**.
+If tools are missing, check that the app can run `node` and reach your endpoint.
+
+Each successful nightly publishes a new plugin version and moves the
+`plugins-nightly` branch. Stable follows `plugins-stable`. Enable automatic
+updates where your client supports them. To refresh manually, run the pair of
+commands for your client. Substitute `aio-crw` for stable.
+
+```sh
+claude plugin marketplace update swack-tools-community
+claude plugin update aio-crw-nightly@swack-tools-community
+
+codex plugin marketplace upgrade swack-tools-community
+codex plugin add aio-crw-nightly@swack-tools-community
+```
+
+For direct installations or new Docker images, run the latest installer again.
+
+[Illustrated installation guide](https://swack-tools.github.io/crw-build-aio-mcp/) · [Build from source](docs/build-from-source.md)
 
 ## Run on Kubernetes
 

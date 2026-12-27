@@ -1,125 +1,117 @@
-# Install from a release
+# Install AIO CRW
 
-Each [release](https://github.com/swack-tools/crw-build-aio-mcp/releases) has a
-disk image for Apple silicon Macs. The disk image contains the `crw-mcp` binary,
-a Docker Compose bundle pinned to that release's images, an installer, and the
-`crw-aio` command. You don't compile anything on your machine.
+Choose **AIO CRW** for stable releases or **AIO CRW - Nightly** for daily builds.
+Open [Releases](https://github.com/swack-tools/crw-build-aio-mcp/releases).
+Use the latest stable tag or the newest nightly prerelease. Download one package
+for your processor into an empty folder. Compare its SHA-256 hash with `SHA256SUMS`
+from the same release. Use `Get-FileHash` on Windows, `shasum -a 256` on macOS,
+or `sha256sum` on Linux.
 
-On Linux, or to compile the images yourself, see
-[Build from source](build-from-source.md).
+Install Node.js 22 or later. For Linux, install a distribution package that
+provides `nodejs` 22 or later. Install the command-line tools for the apps
+you want to use. Quit the desktop apps before setup.
 
-## Before you begin
+## Choose a server and apps
 
-Make sure that you have the following:
+Enter your existing CRW base URL, such as `https://crw.example.com`, to use
+Kubernetes
+without starting local containers. Leave the field blank to pull about 10 GB
+of images and start Docker Compose. Start Docker first for this option.
+Stable uses port 3000 and nightly uses 3001. Both listen on the loopback address.
 
-- macOS on Apple silicon.
-- Docker running, either OrbStack or Docker Desktop, with Docker Compose v2.
-- About 10 GB of free disk space for the images.
-- `python3`. If you don't have it, run `xcode-select --install`.
+Keep all apps selected or choose a subset. The marketplace option starts
+checked. Clear it to skip marketplace registration and use the bundled
+plugin or a direct MCP connection. In a terminal press Enter for each checked
+choice or type `n` to skip it. Setup stores your selection of server under
+`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`.
 
-## Install
+## Set up macOS on Apple silicon
 
-1. Start Docker.
-1. Download `crw-build-aio-mcp-VERSION-macos-arm64.dmg` from the
-   [latest release](https://github.com/swack-tools/crw-build-aio-mcp/releases/latest),
-   and then open it.
-1. In Terminal, run the installer:
+Open the signed disk image on macOS 14 or later. Double-click **Install AIO CRW**,
+choose your apps, enter the server address, and click **Install**. Wait for
+the result before ejecting the disk.
 
-   ```sh
-   /Volumes/crw-build-aio-mcp/install.sh
-   ```
+![Mac installer with the three apps and marketplace selected](images/mac.png)
 
-   To skip the confirmation for the MCP changes, add `--yes`.
+## Windows
 
-The installer does the following:
+Choose the ARM64 MSI for Windows on Arm or the AMD64 MSI for Intel and AMD
+computers. Double-click the MSI. Open **AIO CRW Setup** from Start if the
+terminal doesn't appear. Follow the prompts as your usual user.
 
-1. Copies the bundle to `~/Library/Application Support/crw-build-aio-mcp`.
-1. Links the `crw-aio` command into `~/.local/bin`. If that folder isn't on your
-   `PATH`, add it, or run `crw-aio` by its full path.
-1. Pulls the images from Docker Hub and starts the stack on
-   `http://127.0.0.1:3000`. If that port is busy, it asks to use the next free
-   one.
-1. Registers the `crw` MCP server with Claude Code, Claude Desktop, the Codex
-   command-line tool, ChatGPT desktop, and Antigravity, if you have it. It shows
-   each config change and asks before applying it.
-1. Installs CRW's agent skills into Claude Code, the Codex command-line tool, and
-   Antigravity. They teach the agent which tool a task needs: search, scrape,
-   map, crawl, parse, or extract, and how to fill in and submit a form for you
-   in the stack's stealth Chrome.
+![Windows setup prompt guide](images/windows.svg)
 
-Claude Desktop reads its config only at launch, so if it's running, the installer
-quits it before the edit and reopens it afterward. It warns you about this first. Run the
-installer from Terminal, not from inside Claude.
+## Ubuntu and Debian
 
-After the installer finishes, restart ChatGPT desktop and Antigravity to pick up
-the change.
-
-### If macOS blocks `crw-mcp`
-
-Release builds are signed and notarized when the release's signing secrets are
-available. The release notes say so. If a release says that it isn't signed and
-macOS blocks `crw-mcp`, remove the quarantine attribute:
+Choose the DEB matching `dpkg --print-architecture`. In the download folder,
+install the package and run setup as your own user. For a nightly package,
+replace `aio-crw-setup` with `aio-crw-nightly-setup` on either Linux distribution.
 
 ```sh
-xattr -dr com.apple.quarantine ~/Library/Application\ Support/crw-build-aio-mcp
+sudo apt install ./aio-crw-*.deb
+aio-crw-setup
 ```
 
-## Check the install
+![Example of choosing Codex on Debian](images/ubuntu.svg)
 
-To scrape through each tier and get a bot-check report, run the following
-command:
+## Fedora and RHEL
+
+Choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
+Run the following commands in the download folder.
 
 ```sh
-crw-aio test
+sudo dnf install ./aio-crw-*.rpm
+aio-crw-setup
 ```
 
-## Manage the stack
+![Example of choosing Antigravity on Fedora](images/fedora.svg)
 
-| Command | Description |
-|---|---|
-| `crw-aio up` | Start the stack. Pulls the images on the first run. |
-| `crw-aio down` | Stop the stack. |
-| `crw-aio update` | Pull this release's images again and restart. |
-| `crw-aio status` | List the containers. |
-| `crw-aio logs [SERVICE...]` | Follow the logs of `crw`, `camofox`, `chrome-stealth`, or `searxng`. |
-| `crw-aio test` | Scrape through each stealth tier and report on bot checks. |
-| `crw-aio mcp install [TARGET] [--dry-run] [--yes]` | Register the MCP server and install the skills. |
-| `crw-aio mcp uninstall [TARGET] [--dry-run] [--yes]` | Remove the MCP server and the skills. |
-| `crw-aio skills install [TARGET] [--dry-run] [--yes]` | Install only the skills. |
-| `crw-aio skills uninstall [TARGET] [--dry-run] [--yes]` | Remove only the skills. |
-| `crw-aio help` | Print this list. |
+## Set up Claude
 
-`TARGET` is `claude`, `codex`, `antigravity`, or `all`, which is the default.
+Setup adds a local MCP server to `claude_desktop_config.json`.
+With the marketplace option, setup also uses the Claude Code command-line tool if available.
+To add the catalog in Claude Desktop, open **Customize → Plugins → Add →
+Add marketplace → Add from GitHub**. Enter `swack-tools/ai-plugin-marketplace`.
+Choose your channel and click **Install**. Your organization might require approval.
 
-The port is `CRW_HOST_PORT` in
-`~/Library/Application Support/crw-build-aio-mcp/.env`.
+![Add the catalog and install a plugin in Claude](images/claude.svg)
 
-## Upgrade
+## Set up Codex
 
-Run `install.sh` from a newer disk image. It replaces the installed bundle and
-keeps your `.env`.
+Setup uses the local Codex command-line tool. Open **Plugins**, select `Swack Tools Community`,
+and check your channel. If you skipped the catalog, run `codex mcp list` to
+check the direct connection. For a managed workspace, ask an administrator about
+[marketplace import](https://help.openai.com/en/articles/20001504).
+A local installation can't grant workspace permissions.
 
-## Uninstall
+![Add the marketplace in Codex and choose nightly](images/codex.svg)
 
-Run the following command:
+## Antigravity
+
+Setup runs `agy plugin install` on the bundled directory. The command-line tool supports
+direct installation. To browse more plugins, visit the [marketplace](https://ai.swacktech.com/).
+For manual installation, extract your channel's Antigravity ZIP from Releases,
+open the extracted folder in a terminal and run `agy plugin install .`
+
+![Download and install an Antigravity plugin](images/agy.svg)
+
+## Verify and update
+
+Restart the selected apps. In a new conversation, ask the agent to use
+`crw_scrape` on `https://example.com` and report the title. Expect **Example Domain**.
+If tools are missing, check that the app can run `node` and reach your endpoint.
+
+Each successful nightly publishes a new plugin version and moves the
+`plugins-nightly` branch. Stable follows `plugins-stable`. Enable automatic
+updates where your client supports them. To refresh manually, run the pair of
+commands for your client. Substitute `aio-crw` for stable.
 
 ```sh
-crw-aio uninstall
+claude plugin marketplace update swack-tools-community
+claude plugin update aio-crw-nightly@swack-tools-community
+
+codex plugin marketplace upgrade swack-tools-community
+codex plugin add aio-crw-nightly@swack-tools-community
 ```
 
-After you confirm, it removes the MCP entries, stops the stack, and deletes the
-installed folder. The images stay in Docker, and the command prints how to
-remove them.
-
-## Verify an image signature
-
-Every image is signed with cosign. The notes of each release list the images and
-this check:
-
-```sh
-cosign verify docker.io/swackhamer/crw-config-crw:VERSION \
-  --certificate-identity-regexp '^https://github.com/swack-tools/crw-build-aio-mcp/\.github/workflows/images\.yml@' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-Replace `VERSION` with the release version, such as `0.0.3`.
+For direct installations or new Docker images, run the latest installer again.

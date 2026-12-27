@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(var.Title)" Manufacturer="Swack Tools" Version="$(var.Version)"
+           UpgradeCode="$(var.Upgrade)" Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer setup is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLDIR" Name="$(var.Title)">
+        <Component Id="Setup">
+          <File Id="Launch" Source="release\Setup.cmd">
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="$(var.Title) Setup"
+                      WorkingDirectory="INSTALLDIR" Advertise="no" />
+          </File>
+          <RegistryValue Root="HKCU" Key="Software\Swack Tools\$(var.Title)" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+          <RemoveFolder Id="RemoveSetup" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Main">
+      <ComponentRef Id="Setup"/>
+      <Files Include="setup\**" Directory="INSTALLDIR" />
+    </Feature>
+    <CustomAction Id="StartSetup" Directory="SystemFolder" ExeCommand='cmd.exe /d /c start "" "[#Launch]"' Execute="immediate" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="StartSetup" After="InstallFinalize" Condition="NOT Installed AND UILevel = 5" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

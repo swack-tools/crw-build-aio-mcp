@@ -25,6 +25,12 @@ while read -r image key; do
   else
     log "$image: unchanged, reusing src-$key"
   fi
+  docker buildx imagetools inspect "$repo:src-$key" --raw | python3 -I -c '
+import json, sys
+platforms = [m.get("platform", {}) for m in json.load(sys.stdin)["manifests"]]
+arches = {p.get("architecture") for p in platforms if p.get("os") == "linux"}
+if not {"amd64", "arm64"} <= arches:
+    sys.exit(f"incomplete Linux image index: {arches}")'
   for tag in "$@"; do
     docker buildx imagetools create -t "$repo:$tag" "$repo:src-$key"
   done
