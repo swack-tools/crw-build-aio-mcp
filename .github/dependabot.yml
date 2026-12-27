@@ -14,7 +14,3 @@ updates:
       - /docker/camoufox-builder
     schedule:
       interval: daily
-  - package-ecosystem: npm
-    directory: /.github/reviewer
-    schedule:
-      interval: daily

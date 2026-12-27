@@ -3,7 +3,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -42,78 +41,63 @@ class CleanroomTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             json.loads('{"verdict":"blocked","verdict":"clean"}', object_pairs_hook=controller.no_duplicate_keys)
 
-    def test_agent_cannot_inherit_authority_or_tools(self):
+    def test_record_requires_explicit_subagent_result(self):
         payload = {'pr':70, 'head':'a'*40, 'base':'b'*40}
-        result = {'is_error':False, 'subtype':'success', 'structured_output':{
-            'verdict':'clean', 'findings':[], 'summary':'Reviewed'}}
         with tempfile.TemporaryDirectory() as directory:
-            source, output = Path(directory)/'payload', Path(directory)/'receipt'
+            source, result, output = (Path(directory)/name for name in ('payload', 'result', 'receipt'))
             source.write_text(json.dumps(payload))
-            env = {'GH_TOKEN':'DO-NOT-INHERIT', 'CLAUDE_CODE_OAUTH_TOKEN':'model-token',
-                   'GITHUB_STEP_SUMMARY':str(Path(directory)/'summary')}
-            def run(command, **kwargs):
-                self.assertNotIn('GH_TOKEN', kwargs['env'])
-                self.assertNotIn('GITHUB_TOKEN', kwargs['env'])
-                self.assertEqual(command[command.index('--tools')+1], '')
-                self.assertEqual(command[command.index('--setting-sources')+1], '')
-                self.assertEqual(command[command.index('--mcp-config')+1], '{"mcpServers":{}}')
-                self.assertEqual(list(Path(kwargs['cwd']).iterdir()), [])
-                self.assertEqual(kwargs['env']['HOME'], kwargs['cwd'])
-                self.assertNotIn('model-token', kwargs['input'])
-                return subprocess.CompletedProcess(command, 0, json.dumps(result), '')
-            with patch.dict(os.environ, env), patch.object(controller.subprocess, 'run', side_effect=run):
-                controller.cleanroom(source, output)
+            result.write_text(json.dumps({'verdict':'clean', 'findings':[], 'summary':'Reviewed'}))
+            with self.assertRaises(ValueError):
+                controller.record(source, output, result, '')
+            self.assertFalse(output.exists())
+            result.write_text('{"verdict":"clean","findings":["bug"],"summary":"reviewed"}')
+            with self.assertRaises(ValueError):
+                controller.record(source, output, result, '/root/reviewer')
+            self.assertFalse(output.exists())
+            result.write_text('{"verdict":"clean","findings":[],"summary":"reviewed"}')
+            controller.record(source, output, result, '/root/reviewer')
             receipt = controller.load(output)
             self.assertEqual(receipt['digest'], controller.digest(payload))
-            result['is_error'] = True
-            with patch.dict(os.environ, env), patch.object(controller.subprocess, 'run', side_effect=run):
-                with self.assertRaises(ValueError): controller.cleanroom(source, output)
-
-    def test_cli_failure_has_safe_diagnostics_and_no_receipt(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source, output = Path(directory)/'payload', Path(directory)/'receipt'
-            source.write_text('{}')
-            response = {'api_error_status':401, 'api_error':'authentication_error',
-                        'result':'DO-NOT-PRINT secret model output'}
-            completed = subprocess.CompletedProcess([], 1, json.dumps(response), 'DO-NOT-PRINT stderr')
-            with patch.dict(os.environ, {'CLAUDE_CODE_OAUTH_TOKEN':'DO-NOT-PRINT token'}), \
-                    patch.object(controller.subprocess, 'run', return_value=completed):
-                with self.assertRaisesRegex(ValueError, 'category=authentication, HTTP=401') as caught:
-                    controller.cleanroom(source, output)
-            self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
-            self.assertFalse(output.exists())
-            for stdout in ('', 'DO-NOT-PRINT invalid output', '[]', '{"x":1,"x":2}'):
-                completed = subprocess.CompletedProcess([], -9, stdout, 'DO-NOT-PRINT stderr')
-                with patch.dict(os.environ, {'CLAUDE_CODE_OAUTH_TOKEN':'DO-NOT-PRINT token'}), \
-                        patch.object(controller.subprocess, 'run', return_value=completed):
-                    with self.assertRaisesRegex(ValueError, 'category=runtime, HTTP=unavailable, exit=-9') as caught:
-                        controller.cleanroom(source, output)
-                self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
-                self.assertFalse(output.exists())
+            self.assertEqual(receipt['reviewer'], {'kind':'codex-subagent', 'agent_id':'/root/reviewer'})
 
     def test_merge_requires_current_receipt_checks_and_strict_protection(self):
-        env = {'GITHUB_REPOSITORY':'test/repo','GITHUB_RUN_ID':'1','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'c'*40}
+        env = {'GITHUB_REPOSITORY':'test/repo','CRW_REVIEW_SESSION':'codex-session-1','CRW_REVIEW_CONTROLLER':'c'*40}
         payload = {'policy':controller.POLICY, 'repo':'test/repo', 'pr':70, 'head':'a'*40,
-                   'base':'b'*40, 'run':'1', 'attempt':'1', 'controller':'c'*40, 'files':[]}
+                   'base':'b'*40, 'session':'codex-session-1', 'controller':'c'*40, 'files':[]}
         cases = [('clean', True, True, True, 'ahead', True, True),
                  ('blocked', True, True, True, 'ahead', True, False),
                  ('clean', False, True, True, 'ahead', True, False),
                  ('clean', True, False, True, 'ahead', True, False),
                  ('clean', True, True, False, 'ahead', True, False),
                  ('clean', True, True, True, 'diverged', True, False),
-                 ('clean', True, True, True, 'ahead', False, False)]
+                 ('clean', True, True, True, 'ahead', False, False),
+                 ('clean', True, True, True, 'ahead', 'bypass', False),
+                 ('foreign-session', True, True, True, 'ahead', True, False),
+                 ('other-reviewer', True, True, True, 'ahead', True, False),
+                 ('tampered', True, True, True, 'ahead', True, False)]
         for decision, same_payload, checks, same_base, comparison, strict, expected in cases:
             with self.subTest(decision=decision, payload=same_payload, checks=checks, base=same_base,
                               comparison=comparison, strict=strict), tempfile.TemporaryDirectory() as directory:
                 receipt = {'payload':payload, 'digest':controller.digest(payload), 'result':{
-                    'verdict':decision, 'findings':[], 'summary':'reviewed'}}
+                    'verdict':decision if decision in ('clean', 'blocked') else 'clean',
+                    'findings':[], 'summary':'reviewed'},
+                           'reviewer':{'kind':'codex-subagent', 'agent_id':'/root/reviewer'}}
+                if decision == 'foreign-session':
+                    receipt['payload'] = dict(payload, session='another-session')
+                    receipt['digest'] = controller.digest(receipt['payload'])
+                elif decision == 'other-reviewer':
+                    receipt['reviewer']['kind'] = 'claude-cli'
+                elif decision == 'tampered':
+                    receipt['digest'] = 'invalid'
                 (Path(directory)/'70.json').write_text(json.dumps(receipt))
                 merges = []
                 def api(route, *args, **kwargs):
                     if route == 'rules/branches/main?per_page=100':
-                        return [{'type':'required_status_checks', 'parameters':{
-                            'strict_required_status_checks_policy':strict,
+                        return [{'type':'required_status_checks', 'ruleset_id':1, 'parameters':{
+                            'strict_required_status_checks_policy':bool(strict),
                             'required_status_checks':[{'context':'patches'},{'context':'kubernetes'}]}}]
+                    if route == 'rulesets/1':
+                        return {'bypass_actors':[{'actor_id':1}] if strict == 'bypass' else []}
                     if route.startswith('pulls/70/reviews'): return []
                     if route == 'pulls/70': return {'head':{'sha':payload['head']},'base':{'sha':payload['base']},'mergeable_state':'clean'}
                     if route.startswith('compare/'): return {'status':comparison}
@@ -123,20 +107,19 @@ class CleanroomTests(unittest.TestCase):
                 with patch.dict(os.environ,env), patch.object(controller,'api',side_effect=api), \
                         patch.object(controller,'snapshot',return_value=payload if same_payload else None), \
                         patch.object(controller,'checks_pass',return_value=checks):
-                    if strict: controller.merge(Path(directory))
+                    if strict is True: controller.merge(Path(directory))
                     else:
                         with self.assertRaises(ValueError): controller.merge(Path(directory))
                 self.assertEqual(bool(merges),expected)
 
-    def test_workflow_separates_credentials(self):
+    def test_ci_only_collects_read_only_candidates(self):
         workflow = (ROOT/'.github/workflows/dependencies.yml').read_text()
-        self.assertNotIn('DEPENDENCY_REVIEW_TOKEN',workflow)
-        self.assertNotIn('@codex review',workflow)
-        review, merge = workflow.split('  cleanroom:',1)[1].split('  merge:',1)
-        self.assertNotIn('contents: write',review)
-        self.assertNotIn('CLAUDE_CODE_OAUTH_TOKEN',merge)
-        self.assertIn('npm ci --ignore-scripts',review)
-        self.assertIn('persist-credentials: false',review)
+        for forbidden in ('DEPENDENCY_REVIEW_TOKEN', '@codex review', 'cleanroom:',
+                          'contents: write', 'pull-requests: write', 'secrets.', 'npm ci'):
+            self.assertNotIn(forbidden, workflow)
+        self.assertIn('persist-credentials: false', workflow)
+        self.assertIn('scripts/dependency-merge.py select candidates', workflow)
+        self.assertFalse((ROOT/'.github/reviewer/package.json').exists())
 
 
 if __name__ == '__main__': unittest.main()
