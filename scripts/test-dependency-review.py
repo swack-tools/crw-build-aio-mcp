@@ -69,6 +69,28 @@ class CleanroomTests(unittest.TestCase):
             with patch.dict(os.environ, env), patch.object(controller.subprocess, 'run', side_effect=run):
                 with self.assertRaises(ValueError): controller.cleanroom(source, output)
 
+    def test_cli_failure_has_safe_diagnostics_and_no_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory)/'payload', Path(directory)/'receipt'
+            source.write_text('{}')
+            response = {'api_error_status':401, 'api_error':'authentication_error',
+                        'result':'DO-NOT-PRINT secret model output'}
+            completed = subprocess.CompletedProcess([], 1, json.dumps(response), 'DO-NOT-PRINT stderr')
+            with patch.dict(os.environ, {'CLAUDE_CODE_OAUTH_TOKEN':'DO-NOT-PRINT token'}), \
+                    patch.object(controller.subprocess, 'run', return_value=completed):
+                with self.assertRaisesRegex(ValueError, 'category=authentication, HTTP=401') as caught:
+                    controller.cleanroom(source, output)
+            self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
+            self.assertFalse(output.exists())
+            for stdout in ('', 'DO-NOT-PRINT invalid output', '[]', '{"x":1,"x":2}'):
+                completed = subprocess.CompletedProcess([], -9, stdout, 'DO-NOT-PRINT stderr')
+                with patch.dict(os.environ, {'CLAUDE_CODE_OAUTH_TOKEN':'DO-NOT-PRINT token'}), \
+                        patch.object(controller.subprocess, 'run', return_value=completed):
+                    with self.assertRaisesRegex(ValueError, 'category=runtime, HTTP=unavailable, exit=-9') as caught:
+                        controller.cleanroom(source, output)
+                self.assertNotIn('DO-NOT-PRINT', str(caught.exception))
+                self.assertFalse(output.exists())
+
     def test_merge_requires_current_receipt_checks_and_strict_protection(self):
         env = {'GITHUB_REPOSITORY':'test/repo','GITHUB_RUN_ID':'1','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'c'*40}
         payload = {'policy':controller.POLICY, 'repo':'test/repo', 'pr':70, 'head':'a'*40,
