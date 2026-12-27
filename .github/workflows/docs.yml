@@ -27,8 +27,8 @@ permissions:
   contents: read
 
 env:
-  VALE_VERSION: 3.25.1
-  VALE_SHA256: 4bf5c5176b682b1da0830f471584d3494f1c2e27ee3029e1ad6f6661d4962182
+  VALE_VERSION: 3.33.2
+  VALE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
 
 jobs:
   vale:
