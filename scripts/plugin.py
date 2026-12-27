@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import os
 from pathlib import Path
 
 version, output = sys.argv[1:]
@@ -12,6 +13,11 @@ root = Path(output) / name
 root.mkdir(parents=True)
 shutil.copy('release/setup/server.cjs', root)
 shutil.copy('LICENSE', root)
+skills = Path(os.environ.get('CRW_PLUGIN_SKILLS', str(Path.home() / '.crw/src/crw/skills')))
+if skills.is_dir():
+    shutil.copytree(skills, root / 'skills', ignore=shutil.ignore_patterns('README.md'))
+shutil.copytree('agent-skills', root / 'skills', dirs_exist_ok=True)
+
 
 
 def write(filename, obj):

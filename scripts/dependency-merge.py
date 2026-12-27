@@ -43,9 +43,16 @@ def review(number):
     checks = api(f'commits/{sha}/check-runs?per_page=100')
     runs = checks['check_runs']
     passed = {c['name'] for c in runs if c['conclusion'] == 'success' and c['app']['slug'] == 'github-actions'}
-    if (checks['total_count'] != len(runs) or not {'patches', 'kubernetes', 'cla'} <= passed
+    if (checks['total_count'] != len(runs) or not {'patches', 'kubernetes'} <= passed
             or any(c['conclusion'] not in ('success', 'skipped') for c in runs)
             or pr['mergeable_state'] != 'clean' or pr['base']['sha'] != api('commits/main')['sha']):
+        return
+    # CLA action records a commit status, independently of its target-branch workflow.
+    statuses = api(f'commits/{sha}/status')['statuses']
+    latest = {}
+    for status in statuses:
+        latest.setdefault(status['context'], status['state'])
+    if not any('cla' in context.lower() and state == 'success' for context, state in latest.items()):
         return
     if any(r['state'] == 'CHANGES_REQUESTED' for r in api(f'pulls/{number}/reviews')):
         return

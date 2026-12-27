@@ -90,11 +90,11 @@ sudo apt install ./aio-crw-*.deb
 aio-crw-setup
 ```
 
-![Example of choosing Codex on Debian](docs/images/ubuntu.svg)
+![Example of choosing Codex on Debian](docs/images/ubuntu.gif)
 
-### Install an RPM package
+### Other Linux distributions
 
-Choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
+On RHEL or Fedora, choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
 Run the following commands in the download folder.
 
 ```sh
@@ -102,7 +102,7 @@ sudo dnf install ./aio-crw-*.rpm
 aio-crw-setup
 ```
 
-![Example of choosing Antigravity on Fedora](docs/images/fedora.svg)
+![Installing the nightly RPM and choosing Codex on Fedora](docs/images/fedora.gif)
 
 ### Set up Claude
 
@@ -140,8 +140,11 @@ Restart the selected apps. In a new conversation, ask the agent to use
 If tools are missing, check that the app can run `node` and reach your endpoint.
 
 Each successful nightly publishes a new plugin version and moves the
-`plugins-nightly` branch. Stable follows `plugins-stable`. Enable automatic
-updates where your client supports them. To refresh manually, run the pair of
+`plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
+nightly installer checks for updates to enabled Claude Code and Codex plugins
+on the first connection each day. Restart the app to load updates. Delete
+`~/.config/aio-crw-nightly/refresh.json` to stop these checks. For standalone
+plugins, enable automatic updates in your client where available. To refresh manually, run the pair of
 commands for your client. Substitute `aio-crw` for stable.
 
 ```sh

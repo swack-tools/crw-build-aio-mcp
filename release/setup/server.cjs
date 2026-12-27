@@ -5,11 +5,31 @@ const {name,version} = require('./.claude-plugin/plugin.json')
 const settings = path.join(require('node:os').homedir(), '.config', name, 'endpoint')
 const endpoint = process.env.CRW_API_URL ||
   (fs.existsSync(settings) ? fs.readFileSync(settings,'utf8').trim() : 'http://127.0.0.1:'+(name.endsWith('-nightly')?'3001':'3000'))
+// Only installer opt-ins have a refresh list. Never block the MCP handshake on a CLI.
+function checkUpdates() {
+  if(!name.endsWith('-nightly')) return
+  const dir = path.dirname(settings)
+  if(!fs.existsSync(path.join(dir,'refresh.json'))) return
+  try {
+    const day = new Date().toISOString().slice(0,10)
+    const stamp = path.join(dir,'checked-'+day)
+    fs.writeFileSync(stamp,'',{flag:'wx'})
+    for(const f of fs.readdirSync(dir)) {
+      if(/^checked-\d{4}-\d{2}-\d{2}$/.test(f) && f<'checked-'+day) fs.rmSync(path.join(dir,f),{force:true})
+    }
+    const child = require('node:child_process').spawn(process.execPath,['refresh.cjs','--refresh'],
+      {cwd:dir,detached:true,stdio:'ignore',windowsHide:true})
+    child.on('error',()=>{})
+    child.unref()
+  } catch { /* Another app already started today's check, or the profile is read-only. */ }
+}
 const tools = ['scrape','search','map','crawl'].map(method => {
   const field = method === 'search' ? 'query' : 'url'
   return {name: 'crw_'+method, description: 'CRW '+method+' using the configured API',
     inputSchema: {type:'object',properties:{[field]:{type:'string'}},required:[field],additionalProperties:true}}
 })
+tools.push({name:'crw_check_crawl_status',description:'Read asynchronous crawl status and results',
+  inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']}})
 async function respond(line) {
   let id = null
   const write = payload => console.log(JSON.stringify({jsonrpc:'2.0',id,...payload}))
@@ -18,6 +38,7 @@ async function respond(line) {
     if (!Object.hasOwn(req,'id')) return
     id = req.id
     const params = req.params || {}
+    if (req.method === 'initialize') checkUpdates()
     if (req.method === 'initialize') return write({result:{
       protocolVersion: '2025-06-18',capabilities:{tools:{}},serverInfo:{name,version}}})
     if (req.method === 'ping') return write({result:{}})
@@ -26,10 +47,12 @@ async function respond(line) {
     const tool = tools.find(t => t.name === params.name)
     if (!tool || typeof params.arguments?.[tool.inputSchema.required[0]] !== 'string')
       return write({error:{code:-32602,message:'Invalid tool or arguments'}})
-    const res = await fetch(endpoint.replace(/\/$/,'')+'/v1/'+tool.name.slice(4),{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(120000),
+    const polling = tool.name === 'crw_check_crawl_status'
+    const route = polling ? 'crawl/'+encodeURIComponent(params.arguments.id) : tool.name.slice(4)
+    const res = await fetch(endpoint.replace(/\/$/,'')+'/v1/'+route,{
+      method:polling?'GET':'POST',redirect:'error',signal:AbortSignal.timeout(120000),
       headers:{'content-type':'application/json',...(process.env.CRW_API_KEY ?
-        {authorization:'Bearer '+process.env.CRW_API_KEY}:{})},body:JSON.stringify(params.arguments)})
+        {authorization:'Bearer '+process.env.CRW_API_KEY}:{})},body:polling?undefined:JSON.stringify(params.arguments)})
     write({result:{isError:!res.ok,content:[{type:'text',text:await res.text()}]}})
   } catch (e) { write({error:{code:-32603,message:e.message}}) }
 }

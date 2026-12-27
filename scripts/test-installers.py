@@ -33,6 +33,20 @@ class Installer(unittest.TestCase):
                     self.assertNotIn('/docker ', calls)
                     self.assertIn('agy plugin install', calls)
                     self.assertIn('codex plugin add' if market else 'codex mcp add', calls)
+                    profile = root / '.config' / name
+                    self.assertEqual((profile / 'refresh.json').exists(), market and name.endswith('nightly'))
+                if name.endswith('nightly'):
+                    for cli in ['claude', 'codex']:
+                        binary = root / cli
+                        item = {'enabled': True, 'id' if cli == 'claude' else 'pluginId': name+'@swack-tools-community'}
+                        listing = json.dumps([item] if cli == 'claude' else {'installed': [item]})
+                        with binary.open('a') as f:
+                            f.write("echo '" + listing + "'\n")
+                    subprocess.run(['node', str(profile / 'refresh.cjs'), '--refresh'], env=env,
+                                   check=True, capture_output=True)
+                    calls = (root / 'calls').read_text()
+                    self.assertIn('claude plugin update aio-crw-nightly@swack-tools-community', calls)
+                    self.assertIn('codex plugin marketplace upgrade swack-tools-community', calls)
                 payload = root / 'payload'
                 payload.mkdir()
                 docker = root / 'docker'
@@ -60,7 +74,7 @@ class Installer(unittest.TestCase):
                     output = subprocess.check_output([server['command'], *args], env=env, input=requests, text=True)
                     init, listing = map(json.loads, output.splitlines())
                     self.assertEqual(init['result']['serverInfo'], dict(name=name, version=version))
-                    self.assertEqual(len(listing['result']['tools']), 4)
+                    self.assertEqual(len(listing['result']['tools']), 5)
 
 
 if __name__ == '__main__':

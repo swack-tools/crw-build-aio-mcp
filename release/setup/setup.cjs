@@ -10,6 +10,8 @@ const catalog = 'swack-tools-community'
 const plugin = path.join(__dirname,'plugin')
 const {name,version} = require('./plugin/.claude-plugin/plugin.json')
 const dest = path.join(home,'.config',name)
+const refreshFile = path.join(dest,'refresh.cjs')
+const refreshList = path.join(dest,'refresh.json')
 const choices = ['Antigravity','Claude Desktop','ChatGPT Desktop']
 // Windows cannot exec npm's .cmd launchers directly. Use the package's Node entry point.
 function invoke(command,args,options) {
@@ -55,6 +57,15 @@ function desktop() {
   save(file,JSON.stringify(data,null,2)+'\n')
 }
 function install(target,marketplace) {
+  const skillDir = [path.join(home,'.gemini/config/skills'), path.join(home,'.claude/skills'),
+    path.join(home,'.agents/skills')][target]
+  const skills = path.join(dest,'plugin','skills')
+  if(fs.existsSync(skills)) {
+    fs.mkdirSync(skillDir,{recursive:true})
+    for(const entry of fs.readdirSync(skills,{withFileTypes:true})) {
+      if(entry.isDirectory()) fs.cpSync(path.join(skills,entry.name),path.join(skillDir,entry.name),{recursive:true})
+    }
+  }
   if(target===0) {
     run('agy','plugin','install',path.join(dest,'plugin'))
     if(marketplace) console.log('Antigravity uses direct installs. See https://ai.swacktech.com/ for more plugins.')
@@ -125,10 +136,36 @@ async function setup() {
     throw Error('Use an HTTP or HTTPS base URL without credentials, query or fragment.')
   save(path.join(dest,'endpoint'),url.href)
   fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
+  if(name.endsWith('-nightly')) {
+    const clients = marketplace ? selected.filter(i=>i>0).map(i=>i===1?'claude':'codex') : []
+    if(clients.length) {
+      fs.copyFileSync(__filename,refreshFile)
+      save(refreshList,JSON.stringify(clients))
+      console.log('Checking installed marketplace plugins daily on first use. Remove refresh.json to stop.')
+    } else fs.rmSync(refreshList,{force:true})
+  }
   for(const target of selected) {
     try { install(target,marketplace) }
     catch(e) { console.error(choices[target]+': '+e.message); process.exitCode = 1 }
   }
   console.log('Restart the selected apps and check for '+name+'.')
 }
-setup().catch(e=>{ console.error(e.message); process.exitCode=1 })
+function refresh() {
+  if(!name.endsWith('-nightly') || !fs.existsSync(refreshList)) return
+  const clients = JSON.parse(fs.readFileSync(refreshList,'utf8'))
+  const id = name+'@'+catalog
+  for(const cli of ['claude','codex']) {
+    if(!clients.includes(cli)) continue
+    try {
+      const list = invoke(cli,['plugin','list','--json'],{encoding:'utf8',timeout:30000})
+      if(list.status!==0) continue
+      const data = JSON.parse(list.stdout)
+      const plugins = cli==='claude' ? data : data.installed
+      if(!plugins.some(p=>(p.id||p.pluginId)===id && p.enabled !== false)) continue
+      run(cli,'plugin','marketplace',cli==='claude'?'update':'upgrade',catalog)
+      run(cli,'plugin',cli==='claude'?'update':'add',id)
+    } catch(e) { console.error(e.message) }
+  }
+}
+if(process.argv[2]==='--refresh') refresh()
+else setup().catch(e=>{ console.error(e.message); process.exitCode=1 })
