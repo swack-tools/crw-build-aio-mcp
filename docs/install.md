@@ -54,7 +54,7 @@ aio-crw-setup
 
 ![Example of choosing Codex on Debian](images/ubuntu.svg)
 
-## Install an RPM package
+## Install on Fedora
 
 Choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
 Run the following commands in the download folder.

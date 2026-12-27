@@ -14,7 +14,7 @@ if ($version.Contains('-nightly.')) {
 }
 dotnet tool install --tool-path .tools wix --version 6.0.2
 New-Item -ItemType Directory out
-$msi = "out/aio-crw-$env:VERSION-$env:ARCH.msi"
+$msi = Join-Path $PWD "out/aio-crw-$env:VERSION-$env:ARCH.msi"
 .tools/wix.exe build release/Installer.wxs -arch $arch -d "Component=$component" -d "Title=$title" -d "Upgrade=$upgrade" -d "Version=$version" -o $msi
 $test = Start-Process msiexec.exe -ArgumentList "/i $msi /qn /norestart" -Wait -PassThru
 if ($test.ExitCode -ne 0) { throw "MSI failed with $($test.ExitCode)" }
