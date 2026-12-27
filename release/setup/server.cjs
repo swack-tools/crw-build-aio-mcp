@@ -4,7 +4,7 @@ const path = require('node:path')
 const {name,version} = require('./.claude-plugin/plugin.json')
 const settings = path.join(require('node:os').homedir(), '.config', name, 'endpoint')
 const endpoint = process.env.CRW_API_URL ||
-  (fs.existsSync(settings) ? fs.readFileSync(settings,'utf8').trim() : 'http://127.0.0.1:3000')
+  (fs.existsSync(settings) ? fs.readFileSync(settings,'utf8').trim() : 'http://127.0.0.1:'+(name.endsWith('-nightly')?'3001':'3000'))
 const tools = ['scrape','search','map','crawl'].map(method => {
   const field = method === 'search' ? 'query' : 'url'
   return {name: 'crw_'+method, description: 'CRW '+method+' using the configured API',

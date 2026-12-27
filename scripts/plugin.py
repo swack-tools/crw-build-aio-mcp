@@ -20,7 +20,7 @@ def write(filename, obj):
     dest.write_text(json.dumps(obj, indent=2) + '\n')
 
 
-base = dict(name=name, version=version, description=title + ' connects search, scrape, map and crawl to your CRW server.',
+base = dict(name=name, version=version, description=title + ' connects search, scrape, map, and crawl to your CRW server.',
             author={'name': 'Swack Tools'}, repository='https://github.com/swack-tools/crw-build-aio-mcp',
             license='AGPL-3.0-or-later')
 write('.claude-plugin/plugin.json', dict(base, mcpServers='./claude.json'))

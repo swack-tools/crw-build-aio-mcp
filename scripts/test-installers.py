@@ -33,6 +33,24 @@ class Installer(unittest.TestCase):
                     self.assertNotIn('/docker ', calls)
                     self.assertIn('agy plugin install', calls)
                     self.assertIn('codex plugin add' if market else 'codex mcp add', calls)
+                payload = root / 'payload'
+                payload.mkdir()
+                docker = root / 'docker'
+                docker.write_text('#!/bin/sh\ncase "$*" in *--version) echo "Google Chrome 166.1";; '
+                                  '*"up -d"*) echo "$CRW_USER_AGENT $CRW_HOST_PORT" > "$HOME/started";; esac\n')
+                local = ['node', str(root / 'setup.cjs'), '--app=1', '--no-marketplace']
+                subprocess.run(local, env=env, check=True, capture_output=True)
+                started = (root / 'started').read_text()
+                self.assertIn('Chrome/166.0.0.0', started)
+                self.assertIn('3001' if name.endswith('nightly') else '3000', started)
+                if name == 'aio-crw':
+                    legacy = root / 'old'
+                    (legacy / 'bin').mkdir(parents=True)
+                    (legacy / '.env').write_text('CRW_HOST_PORT=3012\n')
+                    shutil.copy(root / 'agy', legacy / 'bin/crw-aio')
+                    subprocess.run(local, env=dict(env, CRW_AIO_HOME=str(legacy)), check=True, capture_output=True)
+                    self.assertIn('crw-aio update', (root / 'calls').read_text())
+                    self.assertEqual((root / '.config' / name / 'endpoint').read_text(), 'http://127.0.0.1:3012/')
                 for conf in ['claude.json', 'codex.json', 'mcp_config.json']:
                     server = json.loads((plugin / conf).read_text())['mcpServers'][name]
                     args = [a.replace('${PLUGIN_ROOT}', str(plugin)).replace('${CLAUDE_PLUGIN_ROOT}', str(plugin))

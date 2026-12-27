@@ -11,12 +11,29 @@ const plugin = path.join(__dirname,'plugin')
 const {name,version} = require('./plugin/.claude-plugin/plugin.json')
 const dest = path.join(home,'.config',name)
 const choices = ['Antigravity','Claude Desktop','ChatGPT Desktop']
+// Windows cannot exec npm's .cmd launchers directly. Use the package's Node entry point.
+function invoke(command,args,options) {
+  if(win && (command==='codex'||command==='claude')) {
+    const pkg = command==='codex' ? '@openai/codex' : '@anthropic-ai/claude-code'
+    for(const dir of process.env.PATH.split(path.delimiter)) {
+      if(!path.isAbsolute(dir)) continue
+      if(fs.existsSync(path.join(dir,command+'.exe'))) break
+      const base = path.join(dir,'node_modules',pkg)
+      const manifest = path.join(base,'package.json')
+      if(!fs.existsSync(manifest)) continue
+      const bin = JSON.parse(fs.readFileSync(manifest,'utf8')).bin
+      const script = typeof bin==='string' ? bin : bin?.[command]
+      if(script) return spawnSync(process.execPath,[path.join(base,script),...args],options)
+    }
+  }
+  return spawnSync(command,args,options)
+}
 function run(command,...args) {
-  const result = spawnSync(command,args,{stdio:'inherit',windowsHide:true})
+  const result = invoke(command,args,{stdio:'inherit',windowsHide:true})
   if(result.status !== 0) throw Error(command+' '+args.join(' ')+' failed. Check the CLI and PATH.')
 }
 function register(command,source) {
-  const list = spawnSync(command,['plugin','marketplace','list'],{encoding:'utf8'})
+  const list = invoke(command,['plugin','marketplace','list'],{encoding:'utf8'})
   if(list.error?.code === 'ENOENT' && command === 'claude') return false
   if(list.stdout?.includes(catalog)) run(command,'plugin','marketplace',command==='claude'?'update':'upgrade',catalog)
   else run(command,'plugin','marketplace','add',source)
@@ -75,6 +92,15 @@ async function setup() {
       endpoint = await ui.question('Existing CRW URL (blank starts local Docker)  ')
     }
   } finally { ui.close() }
+  const legacy = process.env.CRW_AIO_HOME || path.join(home,'Library/Application Support/crw-build-aio-mcp')
+  const envFile = path.join(legacy,'.env')
+  if(!endpoint && name==='aio-crw' && fs.existsSync(envFile) && fs.existsSync(path.join(legacy,'bin/crw-aio'))) {
+    // Keep the existing project, port, generated secrets and CLI symlink on upgrades.
+    fs.cpSync(path.join(__dirname,'payload'),legacy,{recursive:true})
+    run(path.join(legacy,'bin/crw-aio'),'update')
+    const port = fs.readFileSync(envFile,'utf8').match(/^CRW_HOST_PORT=(\d+)/m)?.[1] || '3000'
+    endpoint = 'http://127.0.0.1:'+port
+  }
   if(!endpoint) {
     const payload = path.join(dest,'payload')
     fs.cpSync(path.join(__dirname,'payload'),payload,{recursive:true})
@@ -86,6 +112,11 @@ async function setup() {
     if(!fs.existsSync(key)) save(key,require('node:crypto').randomBytes(32).toString('hex'))
     process.env.SEARXNG_SECRET_KEY = fs.readFileSync(key,'utf8')
     run('docker',...compose,'pull')
+    const chrome = spawnSync('docker',[...compose,'run','--rm','--no-deps','--entrypoint',
+      'google-chrome-stable','chrome-stealth','--version'],{encoding:'utf8'})
+    const major = chrome.stdout?.match(/Chrome (\d+)\./)?.[1]
+    if(!major || chrome.status !== 0) throw Error('Could not read the Chrome version.')
+    process.env.CRW_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/'+major+'.0.0.0 Safari/537.36'
     run('docker',...compose,'up','-d','--wait')
     endpoint = 'http://127.0.0.1:'+port
   }
