@@ -59,7 +59,7 @@ Stable uses port 3000 and nightly uses 3001. Both listen on the loopback address
 
 Keep all apps selected or choose a subset. The marketplace option starts
 checked. Clear it to skip marketplace registration and use the bundled
-plugin or a direct MCP connection. In a terminal press Enter for each checked
+plugin or a direct MCP connection. On Linux, press Enter for each checked
 choice or type `n` to skip it. Setup stores your selection of server under
 `~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`.
 
@@ -77,7 +77,7 @@ Choose the ARM64 MSI for Windows on Arm or the AMD64 MSI for Intel and AMD
 computers. Double-click the MSI. Open **AIO CRW Setup** from Start if the
 setup window doesn't appear. Select the apps and marketplace checkbox as your usual user.
 
-![Windows setup window guide](docs/images/windows.svg)
+![Windows installer with the three apps and marketplace selected](docs/images/windows.png)
 
 ### Ubuntu and Debian
 
