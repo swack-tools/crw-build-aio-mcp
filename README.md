@@ -65,6 +65,37 @@ Desktop.
 For the details, see [Install from a release](docs/install.md). On Linux, or to
 compile everything yourself, see [Build from source](docs/build-from-source.md).
 
+## Run on Kubernetes
+
+From a source checkout, use Just, Helm, and kubectl with a Linux cluster.
+Choose a cluster that enforces network policies. The browsers have no
+authentication. The chart blocks incoming connections and allows DNS to
+the system namespace and public IPv4 web traffic on ports 80 and 443.
+Use a dedicated namespace with no other policies that grant access.
+
+```sh
+kubectl config current-context
+just k8s-test
+just k8s-up
+just k8s-forward
+```
+
+The first install pulls all four release images into one pod. Allow room
+for about 6 GiB of container memory and space for the images. The chart
+creates a search secret. It exposes no Service or Ingress.
+
+Keep the forward running while you use the MCP clients. It listens on
+`127.0.0.1:3000`, the same address as the Docker stack. Stop Docker's stack
+first or set `CRW_HOST_PORT` and change the port in each client's
+`CRW_API_URL`. Restart the forward if the pod changes.
+
+Set `CRW_NAMESPACE` for all commands to change the namespace from `crw`.
+For installation and upgrades, set `CRW_TZ` to an IANA time zone (default
+`UTC`) and use `CRW_K8S_VALUES` for the path to a private Helm values file.
+See [chart settings](k8s/values.yaml) for image and scheduling options.
+Repeat `just k8s-up` with the same settings to upgrade. Run `just k8s-down`
+to remove the release and its data. The namespace remains.
+
 ## Scrape and search
 
 Ask your MCP client to scrape a page or search the web. The server provides

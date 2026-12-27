@@ -1,0 +1,6 @@
+imagePrefix: docker.io/swackhamer/crw-config-
+tag: ""
+timezone: UTC
+nodeSelector: {}
+# Supply config/searxng/settings.yml with --set-file.
+settings: ""
