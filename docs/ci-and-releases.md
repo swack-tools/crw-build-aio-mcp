@@ -47,20 +47,30 @@ image, staples its ticket, and checks it with Gatekeeper before uploading it.
 
 ## Review and merge dependency updates
 
-The hourly `dependencies.yml` workflow checks Dependabot pull requests. It merges
-only a clean Codex review of the exact commit, passing tests, and an unchanged
-base. A review that requests changes blocks merging. The workflow accepts only
-updates to workflow files and Dockerfiles from repository branches owned by Dependabot.
+The hourly `dependencies.yml` workflow gives each Dependabot update to an
+independent reviewer in a clean room. It uses the organization secret
+`CLAUDE_CODE_OAUTH_TOKEN` to run Claude Code in a new, empty directory. No personal
+GitHub token or review-request comment is needed. Results appear in the Actions
+summary and the `cleanroom-*` artifacts, under the Actions workflow identity.
 
-To request reviews automatically, create a fine-grained GitHub personal access
-token from a user connected to Codex. Limit it to this repository with
-`Pull requests: Read and write` and `Contents: Read`. Store it as the Actions
-secret `DEPENDENCY_REVIEW_TOKEN`. Keep its expiration current. See GitHub's
-[token setup instructions](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
-This token posts review requests only; the workflow token performs merges.
-The default Actions bot identity can't start Codex reviews. Without the secret,
-the workflow reports which pull requests need a manual `@codex review` comment.
-It still merges updates after their reviews and checks pass.
+The reviewer receives complete before and after files and their diff, without
+the original conversation. It has no shell, file, network, or MCP tools.
+The workflow never checks out or executes a pull request. A separate job holds
+merge permissions and requires a completed review with no findings, passing
+checks, and the same base and head commits. The result is bound to the policy,
+workflow run, attempt, and payload checksum. Comments cannot approve a merge.
+
+Automatic merging accepts only pinned action-reference or image-reference
+substitutions from Dependabot. It preserves the action or image repository and
+checks action commits against that upstream repository. Other changes need the
+normal review process. Missing compatibility evidence can block an update,
+including a major version change; inspect the review artifact before proceeding.
+
+Enable an active branch ruleset for `main` with the required checks `patches`
+and `kubernetes`, and require branches to be up to date. The merge job reads
+the active rules through the metadata API and refuses to run without this rule. It also respects outstanding change requests. One
+update can merge per run; other updates get a fresh review against the new base.
+Dependabot must rebase outdated branches before their checks can qualify.
 
 ## Create a release
 
