@@ -7,8 +7,9 @@ import subprocess
 repo = os.environ['GITHUB_REPOSITORY']
 
 
-def api(route, *args):
-    return json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/{route}', *args]))
+def api(route, *args, token=None):
+    env = dict(os.environ, GH_TOKEN=token) if token else os.environ
+    return json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/{route}', *args], env=env))
 
 
 def review(number):
@@ -34,8 +35,16 @@ def review(number):
             verdict = json.loads(match[1])['code_review']
     if not verdict or verdict['commit_sha'] != sha:
         request = f'@codex review\n\nDependency update at {sha}'
-        if not any(c['user']['login'] == 'github-actions[bot]' and c['body'] == request for c in comments):
-            api(f'issues/{number}/comments', '-f', 'body='+request)
+        # Codex review requests need an identity connected to Codex. A workflow's
+        # GITHUB_TOKEN identifies github-actions[bot], which cannot start a review.
+        if any(c['user']['login'] != 'github-actions[bot]' and c['body'] == request for c in comments):
+            return
+        token = os.environ.get('DEPENDENCY_REVIEW_TOKEN')
+        if token:
+            api(f'issues/{number}/comments', '-f', 'body='+request, token=token)
+        else:
+            print(f'::notice::PR #{number} needs a Codex review. Configure DEPENDENCY_REVIEW_TOKEN '
+                  'or request @codex review manually; automerge remains blocked.')
         return
     if (verdict['status'] != 'completed' or verdict['has_any_findings'] is not False
             or verdict['has_unresolved_findings'] is not False):

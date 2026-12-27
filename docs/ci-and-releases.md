@@ -40,10 +40,27 @@ as `<DOCKERHUB_USERNAME>/crw-config-<NAME>`, signed with cosign.
 ## Secrets
 
 The workflows use the swack-tools organization secrets `DOCKERHUB_USERNAME`,
-`DOCKERHUB_TOKEN`, and `APPLE_*`. Without the Apple secrets, a release still ships,
-unsigned. If Apple refuses the notarization login, for example because the
-app-specific password in `APPLE_APP_PASSWORD` expired, the release ships signed
-but not notarized, and the run shows a warning.
+`DOCKERHUB_TOKEN`, and `APPLE_*`. A release requires the Apple signing certificate,
+its password, team name and ID, Apple ID, and app-specific password. Missing or
+expired credentials stop publication. CI signs and notarizes the ARM64 disk
+image, staples its ticket, and checks it with Gatekeeper before uploading it.
+
+## Review and merge dependency updates
+
+The hourly `dependencies.yml` workflow checks Dependabot pull requests. It merges
+only a clean Codex review of the exact commit, passing tests, and an unchanged
+base. A review that requests changes blocks merging. The workflow accepts only
+updates to workflow files and Dockerfiles from repository branches owned by Dependabot.
+
+To request reviews automatically, create a fine-grained GitHub personal access
+token from a user connected to Codex. Limit it to this repository with
+`Pull requests: Read and write` and `Contents: Read`. Store it as the Actions
+secret `DEPENDENCY_REVIEW_TOKEN`. Keep its expiration current. See GitHub's
+[token setup instructions](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
+This token posts review requests only; the workflow token performs merges.
+The default Actions bot identity can't start Codex reviews. Without the secret,
+the workflow reports which pull requests need a manual `@codex review` comment.
+It still merges updates after their reviews and checks pass.
 
 ## Create a release
 
@@ -58,12 +75,14 @@ rest. Its notes come from `.github/release-notes.md`, and the disk image's READM
 comes from `release/README.txt`.
 
 Every `v*` tag you push starts a release, even without the recipe. To retry a failed
-run, or to replace a release that shipped without notarization, build the same tag
-again:
+run whose release remains a draft, build the same tag again:
 
 ```sh
 gh workflow run release.yml -f tag=v0.1.0
 ```
 
-That run replaces the release's disk image and notes, and moves the `latest` image
-tags to that version, so use it only for the newest tag.
+Publication checks all seven native installers, three plugin archives, and their
+checksums. Published releases are immutable: use a new version for a correction.
+Nightly runs create a unique prerelease tag and release, leave the stable release
+marked as latest, and advance `plugins-nightly` after publication. Stable releases
+advance `plugins-stable`.

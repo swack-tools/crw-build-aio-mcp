@@ -27,6 +27,44 @@ def plan(run):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_dependency_review_identity(self):
+        sha = 'a'*40
+        request = f'@codex review\n\nDependency update at {sha}'
+        cases = [('', 'github-actions[bot]', request, False),
+                 ('review-token', 'github-actions[bot]', request, True),
+                 ('review-token', 'review-user', request, False),
+                 ('review-token', 'review-user', request.replace(sha, 'b'*40), True)]
+        for token, author, body, posted in cases:
+            with self.subTest(token=bool(token), author=author, current=sha in body):
+                writes = []
+                def response(command, **kwargs):
+                    route = next(arg for arg in command if arg.startswith('repos/'))[len('repos/test/repo/'):]
+                    if route == 'pulls?state=open&base=main&per_page=100':
+                        data = [{'number':70, 'user':{'login':'dependabot[bot]'}}]
+                    elif route == 'pulls/70':
+                        data = {'head':{'sha':sha, 'repo':{'full_name':'test/repo'}, 'ref':'dependabot/docker/foo'},
+                                'base':{'ref':'main'}, 'draft':False, 'state':'open',
+                                'user':{'login':'dependabot[bot]'}, 'changed_files':1}
+                    elif route.startswith('pulls/70/files'):
+                        data = [{'status':'modified', 'filename':'docker/chrome-stealth/Dockerfile'}]
+                    elif route == 'issues/70/comments?per_page=100':
+                        data = [{'user':{'login':author}, 'body':body}]
+                    elif route == 'issues/70/comments':
+                        self.assertEqual(kwargs['env']['GH_TOKEN'], 'review-token')
+                        self.assertIn('body='+request, command)
+                        writes.append(command)
+                        data = {}
+                    else:
+                        raise AssertionError(route)
+                    if route != 'issues/70/comments':
+                        self.assertEqual(kwargs['env']['GH_TOKEN'], 'workflow-token')
+                    return json.dumps(data).encode()
+                with patch.dict(os.environ, {'GITHUB_REPOSITORY':'test/repo', 'GH_TOKEN':'workflow-token',
+                                             'DEPENDENCY_REVIEW_TOKEN':token}), \
+                        patch('subprocess.check_output', side_effect=response), redirect_stdout(io.StringIO()):
+                    runpy.run_path(str(ROOT/'scripts/dependency-merge.py'))
+                self.assertEqual(bool(writes), posted)
+
     def test_cached(self):
         cached = plan("")
         self.assertEqual(cached["build"], "[]")
