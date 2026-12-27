@@ -61,7 +61,13 @@ Keep all apps selected or choose a subset. The marketplace option starts
 checked. Clear it to skip marketplace registration and use the bundled
 plugin or a direct MCP connection. On Linux, press Enter for each checked
 choice or type `n` to skip it. Setup stores your selection of server under
-`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`.
+`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`. Enter an API key
+if your server requires one. Setup stores it in the same profile's `api-key`
+file in your user profile. On macOS and Linux, the file mode is 0600. The GUI hides the field, and terminal
+setup hides your input. A blank key preserves the saved key for the same URL;
+changing the URL clears it. Delete `api-key` to remove a saved credential.
+For unattended setup, pass the key through `CRW_SETUP_API_KEY`; avoid putting
+secrets in command arguments. `CRW_API_KEY` overrides the saved key at runtime.
 
 ### Set up macOS on Apple silicon
 
@@ -146,8 +152,9 @@ If tools are missing, check that the app can run `node` and reach your endpoint.
 
 Each successful nightly publishes a new plugin version and moves the
 `plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
-nightly installer checks for updates to enabled Claude Code, Codex, and Antigravity plugins
-on the first connection each day. Restart the app to load updates. Delete
+nightly installer updates its local plugin copy, including Claude Desktop, and checks
+for updates to enabled Claude Code, Codex, and Antigravity plugins on the first
+connection each day. The local update uses one published commit and verifies each file. Restart the app to load updates. Delete
 `~/.config/aio-crw-nightly/refresh.json` to stop these checks. For standalone
 plugins, enable automatic updates in your client where available. To refresh manually, run the pair of
 commands for your client. Substitute `aio-crw` for stable.

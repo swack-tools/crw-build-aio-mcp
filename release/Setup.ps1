@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Install AIO CRW'
-$form.ClientSize = New-Object System.Drawing.Size(540, 335)
+$form.ClientSize = New-Object System.Drawing.Size(540, 400)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
@@ -37,9 +37,17 @@ $form.Controls.Add($label)
 $endpoint = New-Object System.Windows.Forms.TextBox
 $endpoint.SetBounds(24, 229, 490, 25)
 $form.Controls.Add($endpoint)
+$apiKey = New-Object System.Windows.Forms.TextBox
+$apiKey.UseSystemPasswordChar = $true
+$apiKey.SetBounds(24, 294, 490, 25)
+$form.Controls.Add($apiKey)
+$keyLabel = New-Object System.Windows.Forms.Label
+$keyLabel.Text = 'API key (optional; hidden):'
+$keyLabel.SetBounds(24, 267, 490, 22)
+$form.Controls.Add($keyLabel)
 $install = New-Object System.Windows.Forms.Button
 $install.Text = 'Install'
-$install.SetBounds(414, 282, 100, 32)
+$install.SetBounds(414, 344, 100, 32)
 $form.Controls.Add($install)
 function Get-SetupArguments {
     $result = @()
@@ -56,8 +64,13 @@ $install.Add_Click({
         $node = Get-Command node -ErrorAction Stop
         $arguments = @(Get-SetupArguments)
         $form.Hide()
-        & $node.Source (Join-Path $PSScriptRoot 'setup.cjs') @arguments
-        if ($LASTEXITCODE -ne 0) { throw 'Setup failed. Check the terminal output and the installation guide.' }
+        $previousKey = $env:CRW_SETUP_API_KEY
+        try {
+            $env:CRW_SETUP_API_KEY = $apiKey.Text
+            & $node.Source (Join-Path $PSScriptRoot 'setup.cjs') @arguments
+            $setupExit = $LASTEXITCODE
+        } finally { $env:CRW_SETUP_API_KEY = $previousKey }
+        if ($setupExit -ne 0) { throw 'Setup failed. Check the terminal output and the installation guide.' }
         [void][System.Windows.Forms.MessageBox]::Show('Installation finished. Restart the selected apps.', 'AIO CRW')
         $form.Close()
     } catch {

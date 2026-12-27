@@ -56,7 +56,7 @@ function desktop() {
   data.mcpServers[name] = {command:process.execPath,args:[path.join(dest,'plugin','server.cjs')]}
   save(file,JSON.stringify(data,null,2)+'\n')
 }
-function install(target,marketplace) {
+function copySkills(target) {
   const skillDir = [path.join(home,'.gemini/config/skills'), path.join(home,'.claude/skills'),
     path.join(home,'.agents/skills')][target]
   const skills = path.join(dest,'plugin','skills')
@@ -66,6 +66,9 @@ function install(target,marketplace) {
       if(entry.isDirectory()) fs.cpSync(path.join(skills,entry.name),path.join(skillDir,entry.name),{recursive:true})
     }
   }
+}
+function install(target,marketplace) {
+  copySkills(target)
   if(target===0) {
     run('agy','plugin','install',path.join(dest,'plugin'))
     if(marketplace) console.log('Antigravity uses direct installs. See https://ai.swacktech.com/ for more plugins.')
@@ -86,10 +89,17 @@ function install(target,marketplace) {
   }
 }
 async function setup() {
-  const ui = createInterface({input:process.stdin,output:process.stdout})
+  let hidden = false
+  const output = new (require('node:stream').Writable)({write(chunk,encoding,done) {
+    if(!hidden) process.stdout.write(chunk,encoding)
+    done()
+  }})
+  const ui = createInterface({input:process.stdin,output,terminal:!!process.stdin.isTTY})
   const args = process.argv.slice(2)
   const selected = []
   let marketplace = !args.includes('--no-marketplace')
+  let apiKey = process.env.CRW_SETUP_API_KEY
+  delete process.env.CRW_SETUP_API_KEY
   let endpoint = args.find(a=>a.startsWith('--endpoint='))?.slice(11)
   console.log('AIO CRW  '+version+'    •    Desktop setup')
   try {
@@ -101,6 +111,12 @@ async function setup() {
     if(!args.length) {
       marketplace = !/^n/i.test(await ui.question('[x] Add Swack Tools marketplace where supported  [Y/n] '))
       endpoint = await ui.question('Existing CRW URL (blank starts local Docker)  ')
+      if(endpoint) {
+        process.stdout.write('API key (hidden; blank keeps the key for the same server)  ')
+        hidden = true
+        try { apiKey = await ui.question('') }
+        finally { hidden = false; process.stdout.write('\n') }
+      }
     }
   } finally { ui.close() }
   const legacy = process.env.CRW_AIO_HOME || path.join(home,'Library/Application Support/crw-build-aio-mcp')
@@ -134,7 +150,17 @@ async function setup() {
   const url = new URL(endpoint)
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)
     throw Error('Use an HTTP or HTTPS base URL without credentials, query or fragment.')
-  save(path.join(dest,'endpoint'),url.href)
+  const endpointFile = path.join(dest,'endpoint')
+  const keyFile = path.join(dest,'api-key')
+  const previous = fs.existsSync(endpointFile) ? fs.readFileSync(endpointFile,'utf8') : ''
+  apiKey = apiKey?.trim()
+  if(apiKey && /[\r\n]/.test(apiKey)) throw Error('The API key must be a single line.')
+  // An old server's credential must never follow an endpoint change.
+  if(apiKey) save(keyFile,apiKey)
+  else if(previous !== url.href) fs.rmSync(keyFile,{force:true})
+  save(endpointFile,url.href)
+  // Setup replaces the plugin, so a previous download marker no longer describes it.
+  fs.rmSync(path.join(dest,'plugin-commit'),{force:true})
   fs.cpSync(plugin,path.join(dest,'plugin'),{recursive:true})
   if(name.endsWith('-nightly')) {
     const clients = marketplace ? selected.map(i=>['agy','claude','codex'][i]) : []
@@ -150,9 +176,79 @@ async function setup() {
   }
   console.log('Restart the selected apps and check for '+name+'.')
 }
-function refresh() {
+// Pin every download to one immutable published commit, and verify Git blob IDs.
+// This also updates Claude Desktop when the Claude Code CLI is not installed.
+async function refreshLocal(clients) {
+  const origin = 'https://api.github.com/repos/swack-tools/crw-build-aio-mcp'
+  async function read(url,max) {
+    const response = await fetch(url,{redirect:'error',signal:AbortSignal.timeout(30000),
+      headers:{'user-agent':'aio-crw-nightly-updater'}})
+    if(!response.ok) throw Error('Nightly update HTTP '+response.status)
+    const chunks = []
+    let size = 0
+    for await(const chunk of response.body) {
+      size += chunk.length
+      if(size>max) throw Error('Nightly update exceeds its size limit.')
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks)
+  }
+  const commit = JSON.parse(await read(origin+'/commits/plugins-nightly',1048576))
+  if(!/^[a-f0-9]{40}$/.test(commit.sha) || !/^[a-f0-9]{40}$/.test(commit.commit?.tree?.sha))
+    throw Error('Invalid nightly commit.')
+  const installed = path.join(dest,'plugin','.claude-plugin/plugin.json')
+  if(fs.existsSync(path.join(dest,'plugin-commit')) &&
+      fs.readFileSync(path.join(dest,'plugin-commit'),'utf8')===commit.sha && fs.existsSync(installed)) return
+  const tree = JSON.parse(await read(origin+'/git/trees/'+commit.commit.tree.sha+'?recursive=1',8388608))
+  if(tree.truncated || !Array.isArray(tree.tree)) throw Error('Incomplete nightly file list.')
+  const prefix = 'plugins/'+name+'/'
+  const files = tree.tree.filter(entry=>entry.path.startsWith(prefix) && entry.type!=='tree')
+  if(!files.length || files.length>1024) throw Error('Invalid nightly file count.')
+  let total = 0
+  for(const entry of files) {
+    const relative = entry.path.slice(prefix.length)
+    if(entry.type!=='blob' || !['100644','100755'].includes(entry.mode) ||
+        !relative || relative.split('/').some(part=>!part || part==='.' || part==='..') ||
+        /[\\:\x00-\x1f]/.test(relative) || !/^[a-f0-9]{40}$/.test(entry.sha) ||
+        !Number.isSafeInteger(entry.size) || entry.size<0 || entry.size>2097152)
+      throw Error('Unsafe nightly file.')
+    total += entry.size
+  }
+  if(total>20971520) throw Error('Nightly plugin exceeds its size limit.')
+  fs.mkdirSync(dest,{recursive:true})
+  const stage = fs.mkdtempSync(path.join(dest,'plugin-stage-'))
+  const current = path.join(dest,'plugin')
+  const backup = stage+'-old'
+  let switched = false
+  try {
+    for(const entry of files) {
+      const data = await read('https://raw.githubusercontent.com/swack-tools/crw-build-aio-mcp/'+
+        commit.sha+'/'+entry.path.split('/').map(encodeURIComponent).join('/'),entry.size)
+      const digest = require('node:crypto').createHash('sha1')
+        .update(Buffer.from('blob '+data.length+'\0')).update(data).digest('hex')
+      if(data.length!==entry.size || digest!==entry.sha) throw Error('Nightly file integrity check failed.')
+      const target = path.join(stage,entry.path.slice(prefix.length))
+      fs.mkdirSync(path.dirname(target),{recursive:true})
+      fs.writeFileSync(target,data,{mode:entry.mode==='100755'?0o755:0o644,flag:'wx'})
+    }
+    const metadata = JSON.parse(fs.readFileSync(path.join(stage,'.claude-plugin/plugin.json'),'utf8'))
+    if(metadata.name!==name || !/^0\.0\.0-nightly\.\d{8}\.\d+(?:\.\d+)?$/.test(metadata.version) ||
+        !fs.statSync(path.join(stage,'server.cjs')).isFile()) throw Error('Invalid nightly plugin metadata.')
+    if(fs.existsSync(current)) fs.renameSync(current,backup)
+    try { fs.renameSync(stage,current); switched = true }
+    catch(error) { if(fs.existsSync(backup)) fs.renameSync(backup,current); throw error }
+    save(path.join(dest,'plugin-commit'),commit.sha)
+    for(const [i,cli] of ['agy','claude','codex'].entries()) if(clients.includes(cli)) copySkills(i)
+  } finally {
+    fs.rmSync(stage,{recursive:true,force:true})
+    if(switched) fs.rmSync(backup,{recursive:true,force:true})
+  }
+}
+async function refresh() {
   if(!name.endsWith('-nightly') || !fs.existsSync(refreshList)) return
   const clients = JSON.parse(fs.readFileSync(refreshList,'utf8'))
+  try { await refreshLocal(clients) }
+  catch(error) { console.error(error.message) }
   const id = name+'@'+catalog
   for(const cli of ['agy','claude','codex']) {
     if(!clients.includes(cli)) continue
@@ -172,5 +268,8 @@ function refresh() {
     } catch(e) { console.error(e.message) }
   }
 }
-if(process.argv[2]==='--refresh') refresh()
-else setup().catch(e=>{ console.error(e.message); process.exitCode=1 })
+if(require.main===module) {
+  const action = process.argv[2]==='--refresh' ? refresh : setup
+  action().catch(e=>{ console.error(e.message); process.exitCode=1 })
+}
+module.exports = {refreshLocal}

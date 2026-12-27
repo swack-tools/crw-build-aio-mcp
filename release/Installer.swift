@@ -2,7 +2,7 @@ import AppKit
 
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-let window = NSWindow(contentRect: NSRect(x:0,y:0,width:550,height:500),
+let window = NSWindow(contentRect: NSRect(x:0,y:0,width:550,height:560),
                       styleMask:[.titled,.closable],backing:.buffered,defer:false)
 window.title = "Swack Tools"
 window.isReleasedWhenClosed = false
@@ -22,20 +22,23 @@ func label(_ text:String,_ y:Int,_ size:CGFloat = 14) {
     field.font = .systemFont(ofSize:size,weight:size > 16 ? .bold : .regular)
     place(field,32,y,490,Int(size)+9)
 }
-label("Install AIO CRW",440,26)
-label("Choose one or more apps. Quit Claude Desktop before installing.",407)
+label("Install AIO CRW",500,26)
+label("Choose one or more apps. Quit Claude Desktop before installing.",467)
 let checks = ["Antigravity","Claude Desktop","ChatGPT Desktop (Codex)",
               "Add the Swack Tools marketplace where supported"].enumerated().map { i,title in
     let button = NSButton(checkboxWithTitle:title,target:nil,action:nil)
     button.state = .on
-    place(button,32,365-i*33,490,25)
+    place(button,32,425-i*33,490,25)
     return button
 }
-label("CRW server",222,17)
+label("CRW server",282,17)
 let endpoint = NSTextField()
 endpoint.placeholderString = "https://crw.example.com"
-place(endpoint,32,185,486,29)
-label("Leave blank to download and start the Docker stack (about 10 GB).",151)
+place(endpoint,32,245,486,29)
+label("Leave blank to download and start the Docker stack (about 10 GB).",211)
+let apiKey = NSSecureTextField()
+apiKey.placeholderString = "API key (optional; hidden)"
+place(apiKey,32,169,486,29)
 label("Requires Node.js 22+ and the command-line tools for your apps.",123)
 let status = NSTextField(wrappingLabelWithString:"")
 place(status,32,17,360,85)
@@ -55,6 +58,7 @@ class Controller:NSObject,NSApplicationDelegate {
         let home = NSHomeDirectory()
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.docker/bin:/usr/bin:/bin"
+        env["CRW_SETUP_API_KEY"] = apiKey.stringValue
         task.environment = env
         task.executableURL = URL(fileURLWithPath:"/usr/bin/env")
         task.arguments = ["node",Bundle.main.resourcePath!+"/setup/setup.cjs"] + args
