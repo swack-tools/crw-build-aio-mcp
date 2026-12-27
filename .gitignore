@@ -7,3 +7,6 @@
 /.secrets
 /.github/styles/*
 !/.github/styles/config/
+
+# Private Kubernetes overrides
+/values.yaml
