@@ -1,0 +1,134 @@
+# Install AIO CRW
+
+Choose **AIO CRW** for stable releases or **AIO CRW - Nightly** for daily builds.
+Open [Releases](https://github.com/swack-tools/crw-build-aio-mcp/releases).
+Use the latest stable tag or the newest nightly prerelease. Download one package
+for your processor into an empty folder. Compare its SHA-256 hash with `SHA256SUMS`
+from the same release. Use `Get-FileHash` on Windows, `shasum -a 256` on macOS,
+or `sha256sum` on Linux.
+
+Install Node.js 22 or later. For Linux, install a distribution package that
+provides `nodejs` 22 or later. Install the command-line tools for the apps
+you want to use. Quit the desktop apps before setup.
+
+## Choose a server and apps
+
+Enter your existing CRW base URL, such as `https://crw.example.com`, to use
+Kubernetes
+without starting local containers. Leave the field blank to pull about 10 GB
+of images and start Docker Compose. Start Docker first for this option.
+Stable uses port 3000 and nightly uses 3001. Both listen on the loopback address.
+
+Keep all apps selected or choose a subset. The marketplace option starts
+checked. Clear it to skip marketplace registration and use the bundled
+plugin or a direct MCP connection. On Linux, press Enter for each checked
+choice or type `n` to skip it. Setup stores your selection of server under
+`~/.config/aio-crw/endpoint` or `~/.config/aio-crw-nightly/endpoint`. Enter an API key
+if your server requires one. Setup stores it in the same profile's `api-key`
+file in your user profile. On macOS and Linux, the file mode is 0600. The GUI hides the field, and terminal
+setup hides your input. A blank key preserves the saved key for the same URL;
+changing the URL clears it. Delete `api-key` to remove a saved credential.
+For unattended setup, pass the key through `CRW_SETUP_API_KEY`; avoid putting
+secrets in command arguments. `CRW_API_KEY` overrides the saved key at runtime.
+
+## Set up macOS on Apple silicon
+
+Open the signed disk image on macOS 14 or later. Double-click **Install AIO CRW**,
+choose your apps, enter the server address, and click **Install**. Wait for
+the result before ejecting the disk.
+
+![Mac installer with the three apps and marketplace selected](images/mac.png)
+
+## Windows
+
+Choose the ARM64 MSI for Windows on Arm or the AMD64 MSI for Intel and AMD
+computers. Double-click the MSI. Open **AIO CRW Setup** from Start if the
+setup window doesn't appear. Select the apps and marketplace checkbox as your usual user.
+
+![Windows installer with the three apps and marketplace selected](images/windows.png)
+
+## Ubuntu and Debian
+
+Choose the DEB matching `dpkg --print-architecture`. In the download folder,
+install the package and run setup as your own user. For a nightly package,
+replace `aio-crw-setup` with `aio-crw-nightly-setup` on either Linux distribution.
+
+```sh
+sudo apt install ./aio-crw-*.deb
+aio-crw-setup
+```
+
+![Example of choosing Codex on Debian](images/ubuntu.gif)
+
+## Other Linux distributions
+
+On RHEL or Fedora, choose the RPM matching `uname -m`, either `x86_64` or `aarch64`.
+Run the following commands in the download folder.
+
+```sh
+sudo dnf install ./aio-crw-*.rpm
+aio-crw-setup
+```
+
+![Installing the nightly RPM and choosing Codex on Fedora](images/fedora.gif)
+
+## Set up Claude
+
+Setup adds a local MCP server to `claude_desktop_config.json`.
+With the marketplace option, setup also uses the Claude Code command-line tool if available.
+To add the catalog in Claude Desktop, open **Customize → Plugins → Add →
+Add marketplace → Add from GitHub**. Enter `swack-tools/ai-plugin-marketplace`.
+Choose your channel and click **Install**. Your organization might require approval.
+
+![Add the catalog and install a plugin in Claude](images/claude.svg)
+
+## Set up Codex
+
+Setup uses the local Codex command-line tool. Open **Plugins**, select `Swack Tools Community`,
+and check your channel. If you skipped the catalog, run `codex mcp list` to
+check the direct connection. For a managed workspace, ask an administrator about
+[marketplace import](https://help.openai.com/en/articles/20001504).
+A local installation can't grant workspace permissions.
+
+![Add the marketplace in Codex and choose nightly](images/codex.svg)
+
+## Antigravity
+
+Setup runs `agy plugin install` on the bundled directory. The command-line tool supports
+direct installation. To browse more plugins, visit the [marketplace](https://ai.swacktech.com/).
+For manual installation, extract your channel's Antigravity ZIP from Releases,
+open the extracted folder in a terminal and run `agy plugin install .`
+
+![Download and install an Antigravity plugin](images/agy.svg)
+
+Open **Plugins → Marketplace** to browse the client catalog. The following
+screenshot shows that screen. Use the direct installation for AIO CRW.
+
+![Antigravity Plugins Marketplace screen](images/antigravity-marketplace.png)
+
+## Verify and update
+
+Restart the selected apps. In a new conversation, ask the agent to use
+`crw_scrape` on `https://example.com` and report the title. Expect **Example Domain**.
+If tools are missing, check that the app can run `node` and reach your endpoint.
+
+Each successful nightly publishes a new plugin version and moves the
+`plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
+nightly installer updates its local plugin copy, including Claude Desktop, and checks
+for updates to enabled Claude Code, Codex, and Antigravity plugins on the first
+connection each day. The local update uses one published commit and verifies each file. Restart the app to load updates. Delete
+`~/.config/aio-crw-nightly/refresh.json` to stop these checks. For standalone
+plugins, enable automatic updates in your client where available. To refresh manually, run the pair of
+commands for your client. Substitute `aio-crw` for stable.
+
+```sh
+claude plugin marketplace update swack-tools-community
+claude plugin update aio-crw-nightly@swack-tools-community
+
+codex plugin marketplace upgrade swack-tools-community
+codex plugin add aio-crw-nightly@swack-tools-community
+```
+
+Antigravity refreshes its direct GitHub installation. Restart the client after an update.
+For direct installations with marketplace setup turned off, or new Docker images,
+run the latest installer again.
