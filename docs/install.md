@@ -114,7 +114,16 @@ check the direct connection. For a managed workspace, ask an administrator about
 [marketplace import](https://help.openai.com/en/articles/20001504).
 A local installation can't grant workspace permissions.
 
-![Add the marketplace in Codex and choose nightly](images/codex.svg)
+![Illustration of the Codex marketplace and nightly option](images/codex.svg)
+
+*Illustration of the marketplace. Your plugin list may differ.*
+
+In Codex 26.1218.51550, start a new local chat for each channel.
+For stable, ask “Use only `crw_scrape` from `aio-crw` to fetch
+`https://example.com` and report the first heading.”
+For nightly, replace `aio-crw` with `aio-crw-nightly`.
+If Codex asks for approval, check the server and URL before you allow the call.
+Look for **Example Domain** in the response.
 
 ## Antigravity
 
@@ -133,12 +142,12 @@ Start a new conversation on **This computer**. Ask the agent to use only
 `crw_scrape` from `aio-crw_crw` to fetch `https://example.com` and report
 the title. Expand **Worked for** and **Explored** to check the tool and server.
 
-![Stable 0.0.9 returns Example Domain](images/agy-stable.png)
+![Stable 0.0.11 returns Example Domain](images/agy-stable.png)
 
 For nightly, repeat the request with `aio-crw-nightly_crw`.
 Both channels can run together. The tool name alone doesn't identify the channel.
 
-![Nightly 0.0.0-nightly.20261227.52170251555.1 returns Example Domain](images/agy-nightly.png)
+![Nightly 0.0.0-nightly.20261228.52221715452.1 returns Example Domain](images/agy-nightly.png)
 
 ## Verify and update
 
