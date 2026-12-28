@@ -173,3 +173,5 @@ serves HTTP requests. Run `bin/crw-mcp` locally for the MCP connection.
 
 Run `just k8s-up` again to apply changes. Use `just k8s-down` to remove
 the release. Manage the Gateway, certificates, and API key separately.
+
+See [Monitor API requests](https://swack-tools.github.io/crw-build-aio-mcp/#monitor-api-requests) for the optional Prometheus and Grafana setup.

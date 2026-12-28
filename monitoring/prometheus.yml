@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: crw-api
+    static_configs:
+      - targets: ['crw-meter:9100']
+    metric_relabel_configs:
+      - source_labels: [service]
+        target_label: crw_service
+  - job_name: crw
+    static_configs:
+      - targets: ['crw:3000']

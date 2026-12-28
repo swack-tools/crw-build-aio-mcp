@@ -23,7 +23,14 @@ mkdir -p "$payload/bin" "$payload/scripts"
 
 # Flatten the stack without interpolating ${VARS} (the secrets come from the
 # installed .env) or resolving paths (bind mounts stay relative to payload/).
-compose config --format json --no-interpolate --no-path-resolution > "$out/stack.json"
+cp "$ROOT"/docker-compose.{monitoring,grafana}.yml "$payload/"
+mkdir -p "$payload/k8s/monitor" "$payload/monitoring/grafana"/{dashboards,datasources}
+cp "$ROOT/k8s/monitor"/{dashboard.json,index.html,routes.yaml,server.py,traefik.yaml} "$payload/k8s/monitor/"
+cp "$ROOT/monitoring/prometheus.yml" "$payload/monitoring/"
+for part in dashboards/crw.yaml datasources/prometheus.yaml; do
+  cp "$ROOT/monitoring/grafana/$part" "$payload/monitoring/grafana/$part"
+done
+CRW_BASE_ONLY=1 compose config --format json --no-interpolate --no-path-resolution > "$out/stack.json"
 python3 -I - "$out/stack.json" "$payload/compose.json" "$prefix" "$tag" "$ROOT" "$payload" <<'PY'
 import json, os, shutil, sys
 src, dst, prefix, tag, root, payload = sys.argv[1:]
@@ -69,6 +76,11 @@ cp "$ROOT/release/crw-aio" "$payload/bin/"
 cat > "$payload/.env.example" <<'EOF'
 # Copied to .env on first use; empty secrets are generated then.
 PROJECT=crw-aio
+
+# Optional local monitoring. Set a unique password before enabling Grafana.
+# CRW_MONITORING=1
+# CRW_GRAFANA=1
+# CRW_GRAFANA_PASSWORD=
 
 # Where crw listens. `crw-aio up` offers the next free port if this one is
 # taken, and saves the choice here.
