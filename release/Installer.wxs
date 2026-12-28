@@ -19,7 +19,7 @@
     <StandardDirectory Id="ProgramMenuFolder" />
     <Feature Id="Main">
       <ComponentRef Id="Setup"/>
-      <Files Include="setup\**" Directory="INSTALLDIR" />
+      <Files Include="setup\**\*" Directory="INSTALLDIR" />
     </Feature>
     <CustomAction Id="StartSetup" Directory="SystemFolder" ExeCommand='cmd.exe /d /c start "" "[#Launch]"' Execute="immediate" Return="asyncNoWait" />
     <InstallExecuteSequence>

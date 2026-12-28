@@ -23,3 +23,16 @@ if (!(Test-Path "$env:ProgramFiles/$title/setup.cjs")) { throw "Missing setup" }
 # Render and exercise the actual native controls without registering any clients.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File release/Setup.ps1 -Snapshot "$PWD/out/windows-$env:ARCH.png"
 if ($LASTEXITCODE -ne 0) { throw 'Windows setup UI verification failed' }
+
+# A working form alone does not prove WiX included the nested setup files.
+$root = Join-Path $env:ProgramFiles $title
+Get-ChildItem setup -Recurse -File -Force | ForEach-Object {
+    $relative = [IO.Path]::GetRelativePath("$PWD/setup", $_.FullName)
+    $installed = Join-Path $root $relative
+    if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+        throw "Installed file differs: $relative"
+    }
+}
+node "$root/setup.cjs" --app=1 --no-marketplace --endpoint=https://crw.example.com
+$remove = Start-Process msiexec.exe -ArgumentList "/x $msi /qn /norestart" -Wait -PassThru
+if ($remove.ExitCode -or (Test-Path "$root/setup.cjs")) { throw 'MSI uninstall failed' }

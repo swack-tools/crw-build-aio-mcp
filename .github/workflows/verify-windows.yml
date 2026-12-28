@@ -1,8 +1,6 @@
 name: Verify published Windows installers
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['.github/workflows/verify-windows.yml']
 
 permissions:
   contents: read
