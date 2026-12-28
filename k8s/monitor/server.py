@@ -61,13 +61,16 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == '/api':
             window = parse_qs(url.query).get('window', ['1h'])[0]
             if window not in WINDOWS:
-                return self.send_error(400)
+                self.send_error(400)
+                return
             try:
                 body, mime = read(window), 'application/json'
             except (OSError, ValueError, KeyError, TypeError):
-                return self.send_error(502, 'Metrics unavailable')
+                self.send_error(502, 'Metrics unavailable')
+                return
         else:
-            return self.send_error(404)
+            self.send_error(404)
+            return
         self.send_response(200)
         self.send_header('Content-Type', mime+'; charset=utf-8')
         self.send_header('Cache-Control', 'no-store')
