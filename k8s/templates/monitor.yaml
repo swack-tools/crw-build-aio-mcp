@@ -3,6 +3,12 @@
 {{- $name := .Release.Name }}
 {{- $ui := $m.dashboard }}
 {{- $route := $ui.route }}
+{{- if empty $m.serviceMonitor.podLabels }}
+{{- fail "Set monitoring.serviceMonitor.podLabels" }}
+{{- end }}
+{{- if and $ui.enabled $route.enabled (empty $route.proxyLabels) }}
+{{- fail "Set monitoring.dashboard.route.proxyLabels" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -44,7 +50,7 @@ spec:
               kubernetes.io/metadata.name: {{ required "Set monitoring.serviceMonitor.namespace" $m.serviceMonitor.namespace | quote }}
           podSelector:
             matchLabels:
-{{ required "Set monitoring.serviceMonitor.podLabels" $m.serviceMonitor.podLabels | toYaml | indent 14 }}
+{{ $m.serviceMonitor.podLabels | toYaml | indent 14 }}
       ports:
         - {protocol: TCP, port: 9100}
 {{- if $m.serviceMonitor.enabled }}
@@ -168,7 +174,7 @@ spec:
               kubernetes.io/metadata.name: {{ required "Set monitoring.dashboard.route.namespace" $route.namespace | quote }}
           podSelector:
             matchLabels:
-{{ required "Set monitoring.dashboard.route.proxyLabels" $route.proxyLabels | toYaml | indent 14 }}
+{{ $route.proxyLabels | toYaml | indent 14 }}
       ports:
         - {protocol: TCP, port: 8000}
 {{- else }}

@@ -53,6 +53,11 @@ if helm template crw ./k8s "${args[@]}" "${monitor[@]}" --set monitoring.dashboa
   echo 'accepted incomplete monitor route' >&2
   exit 1
 fi
+if helm template crw ./k8s "${args[@]}" "${monitor[@]}" \
+  --set 'monitoring.dashboard.route.enabled=true,monitoring.dashboard.route.hostname=status.example.com,monitoring.dashboard.route.gateway=internal,monitoring.dashboard.route.namespace=gateway-system,monitoring.dashboard.route.listener=https' &>/dev/null; then
+  echo 'accepted empty gateway pod selector' >&2
+  exit 1
+fi
 manifest=$(helm template crw ./k8s "${args[@]}" "${monitor[@]}" -f values.yaml.example --set route.enabled=true \
   --set monitoring.dashboard.route.proxyLabels.app=example-proxy --set 'monitoring.dashboard.route.enabled=true,monitoring.dashboard.route.hostname=status.example.com,monitoring.dashboard.route.gateway=internal,monitoring.dashboard.route.namespace=gateway-system,monitoring.dashboard.route.listener=https')
 expect 'status.example.com'
