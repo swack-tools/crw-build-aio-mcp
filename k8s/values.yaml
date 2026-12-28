@@ -10,6 +10,8 @@ route:
 
 monitoring:
   enabled: false
+  captureHosts: false
+  observerImage: openresty/openresty:1.27.1.2-alpine
   meterImage: traefik:v3.6.7
   serviceMonitor:
     enabled: true

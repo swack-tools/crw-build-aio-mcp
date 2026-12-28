@@ -1,14 +1,29 @@
 services:
   crw:
     ports: !reset []
+  crw-observer:
+    image: openresty/openresty:1.27.1.2-alpine
+    user: "65534:65534"
+    read_only: true
+    restart: unless-stopped
+    depends_on: [crw]
+    entrypoint: ["/usr/local/openresty/bin/openresty", "-c", "/config/nginx.conf", "-g", "daemon off;"]
+    environment:
+      CRW_CAPTURE_HOSTS: ${CRW_CAPTURE_HOSTS:-0}
+    tmpfs:
+      - /tmp:size=64m
+    volumes:
+      - ./k8s/monitor/nginx.conf:/config/nginx.conf:ro
+      - ./k8s/monitor/observe.lua:/config/observe.lua:ro
   crw-meter:
     image: traefik:v3.6.7
     restart: unless-stopped
-    depends_on: [crw]
+    depends_on: [crw, crw-observer]
     ports:
       - ${CRW_BIND_ADDRESS:-127.0.0.1}:${CRW_HOST_PORT:-3000}:3000
     command: ["--configFile=/config/traefik.yaml"]
     environment:
+      CRW_OBSERVER: http://crw-observer:3004
       CRW_BACKEND: http://crw:3000
     volumes:
       - ./k8s/monitor/traefik.yaml:/config/traefik.yaml:ro
@@ -28,6 +43,7 @@ services:
     ports:
       - 127.0.0.1:${CRW_MONITOR_PORT:-3002}:8000
     volumes:
+      - ./monitoring/stats:/stats:ro
       - ./k8s/monitor/server.py:/app/server.py:ro
       - ./k8s/monitor/index.html:/app/index.html:ro
 volumes:

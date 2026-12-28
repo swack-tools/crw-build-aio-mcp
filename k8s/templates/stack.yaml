@@ -73,6 +73,7 @@ spec:
       labels: *labels
       annotations:
 {{- if .Values.monitoring.enabled }}
+        checksum/observer: {{ printf "%s%s" (.Files.Get "monitor/observe.lua") (.Files.Get "monitor/nginx.conf") | sha256sum }}
         checksum/meter: {{ printf "%s%s" (.Files.Get "monitor/routes.yaml") (.Files.Get "monitor/traefik.yaml") | sha256sum }}
 {{- end }}
         checksum/settings: {{ sha256sum $settings | quote }}
@@ -100,10 +101,31 @@ spec:
             - {name: version, mountPath: /version}
       containers:
 {{- if .Values.monitoring.enabled }}
+        - name: observer
+          image: {{ .Values.monitoring.observerImage | quote }}
+          command: ["/usr/local/openresty/bin/openresty", "-c", "/config/nginx.conf", "-g", "daemon off;"]
+          env:
+            - {name: CRW_CAPTURE_HOSTS, value: {{ ternary "1" "0" .Values.monitoring.captureHosts | quote }}}
+          ports:
+            - {name: results, containerPort: 9200}
+          readinessProbe:
+            httpGet: {path: /metrics, port: results}
+          securityContext:
+            <<: *restricted
+            runAsUser: 65534
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: meter, mountPath: /config, readOnly: true}
+            - {name: observer-tmp, mountPath: /tmp}
         - name: meter
           image: {{ .Values.monitoring.meterImage | quote }}
           args: ["--configFile=/config/traefik.yaml"]
           env:
+            - {name: CRW_OBSERVER, value: "http://127.0.0.1:3004"}
             - {name: CRW_BACKEND, value: "http://127.0.0.1:3001"}
           ports:
             - {name: metrics, containerPort: 9100}
@@ -222,6 +244,7 @@ spec:
             timeoutSeconds: 5
       volumes:
 {{- if .Values.monitoring.enabled }}
+        - {name: observer-tmp, emptyDir: {sizeLimit: 64Mi}}
         - name: meter
           configMap: {name: {{ $name }}-meter}
 {{- end }}

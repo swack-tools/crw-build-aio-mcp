@@ -14,3 +14,4 @@
 # Local reviewer dependencies and Python bytecode
 node_modules/
 __pycache__/
+/monitoring/stats/

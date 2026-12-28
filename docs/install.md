@@ -287,3 +287,48 @@ Prometheus estimates counts from changes between samples. The first request
 for a new status and method can precede the first sample. Counts can vary
 slightly from exact totals. An idle window has no latency or success rate.
 A dash indicates a missing measurement.
+
+### Scrape outcomes and container resources
+
+Both dashboards distinguish API success from synchronous scrape success.
+For a POST to `/v1/scrape` or `/v2/scrape`, the observer checks CRW's
+`success` flag and the target status in `data.metadata.statusCode`.
+A successful scrape requires both a true flag and a 2xx target status.
+HTTP errors count as failures except for 401 and 403 responses, which
+the observer excludes. The rate excludes unknown results, including
+incomplete metadata and successful HTTP responses over 2 MiB. The
+observer streams the full response to the client. It counts the final
+renderer when CRW reports one. These measurements exclude batch jobs
+and don't assess content quality.
+
+The observer reports categories for the request and response content
+types and the request's `Accept` header. It counts recognized query and
+JSON field names on the scrape, search, and capabilities routes. It
+doesn't store field values, authorization headers, cookies, or bodies.
+The observer sees plain HTTP behind the TLS endpoint.
+
+To include target hostnames from scrape responses, set
+`CRW_CAPTURE_HOSTS=1` in Docker or `monitoring.captureHosts: true` in
+Helm. The default is off. Anyone with access to the dashboards or
+Prometheus can see these names. Limit access before enabling this
+option. Each observer tracks up to 128 distinct names per process and
+groups additional names under **other**. The first sample can miss a
+single request. Turning off collection doesn't delete existing history.
+
+Kubernetes uses kubelet container metrics. If only the dashboard pod
+has measurements, the **dashboard (pod)** entry includes pod overhead.
+The default Grafana pod filter matches names starting with `crw-`.
+Adjust it for other release names.
+
+For Docker, run the collector on the host from the stack directory
+with Python 3. It uses the Docker command-line tool and leaves the Docker socket
+outside the monitoring containers. Use your project's name from
+`docker compose ls`. The source checkout defaults to `crw-config`.
+
+```sh
+python3 scripts/monitor-stats.py --project crw-config
+```
+
+Keep the collector running or schedule it with `--once` every 15 seconds.
+It writes only CPU and memory measurements with container labels to
+`monitoring/stats/containers.prom`. Samples expire after a minute.

@@ -68,3 +68,12 @@ expect 'crw.example.com'
 manifest=$(helm template crw ./k8s "${args[@]}" --set monitoring.enabled=true,monitoring.dashboard.enabled=false,monitoring.serviceMonitor.enabled=false)
 expect 'name: crw-metrics'
 if grep -Eq '^kind: ServiceMonitor|name: crw-monitor|crw-aio.json:' <<<"$manifest"; then exit 1; fi
+
+expect 'name: observer'
+expect 'listen 127.0.0.1:3004;'
+expect 'name: CRW_CAPTURE_HOSTS, value: "0"'
+expect 'protocol: TCP, port: 9200'
+manifest=$(helm template crw ./k8s "${args[@]}" "${monitor[@]}" --set monitoring.captureHosts=true)
+expect 'name: CRW_CAPTURE_HOSTS, value: "1"'
+expect 'port: results'
+expect 'regex: crw-observed@file'

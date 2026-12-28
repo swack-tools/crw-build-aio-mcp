@@ -14,6 +14,10 @@ kind: ConfigMap
 metadata:
   name: {{ $name }}-meter
 data:
+  observe.lua: |
+{{ .Files.Get "monitor/observe.lua" | indent 4 }}
+  nginx.conf: |
+{{ .Files.Get "monitor/nginx.conf" | replace "listen 3004;" "listen 127.0.0.1:3004;" | replace "set $backend crw:3000;" "set $backend 127.0.0.1:3001;" | replace "resolver 127.0.0.11 valid=10s ipv6=off;" "" | indent 4 }}
   traefik.yaml: |
 {{ .Files.Get "monitor/traefik.yaml" | replace `":3000"` (ternary `":3000"` `"127.0.0.1:3000"` .Values.route.enabled) | indent 4 }}
   routes.yaml: |
@@ -31,6 +35,7 @@ spec:
     app.kubernetes.io/instance: {{ $name }}
     app.kubernetes.io/name: crw
   ports:
+    - {name: results, port: 9200, targetPort: results}
     - {name: metrics, port: 9100, targetPort: metrics}
 ---
 apiVersion: networking.k8s.io/v1
@@ -53,6 +58,7 @@ spec:
 {{ $m.serviceMonitor.podLabels | toYaml | indent 14 }}
       ports:
         - {protocol: TCP, port: 9100}
+        - {protocol: TCP, port: 9200}
 {{- if $m.serviceMonitor.enabled }}
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -74,6 +80,12 @@ spec:
       metricRelabelings:
         - sourceLabels: [exported_service]
           targetLabel: crw_service
+        - sourceLabels: [exported_service]
+          regex: crw-observed@file
+          replacement: crw-api@file
+          targetLabel: crw_service
+    - port: results
+      interval: 15s
 {{- end }}
 {{- if $m.grafana.enabled }}
 ---
@@ -125,6 +137,8 @@ spec:
           env:
             - name: PROMETHEUS_URL
               value: {{ required "Set monitoring.dashboard.prometheusUrl" $ui.prometheusUrl | quote }}
+            - name: CRW_RELEASE
+              value: {{ $name | quote }}
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef: {fieldPath: metadata.namespace}

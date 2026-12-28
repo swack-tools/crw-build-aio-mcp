@@ -1,13 +1,13 @@
 {
   "uid": "crw-aio",
   "title": "CRW AIO · API performance",
-  "description": "HTTP response statistics for CRW. Select All for Docker installations without namespace labels.",
+  "description": "CRW HTTP responses, scrape results and container resources. Select All for Docker installations without namespace labels.",
   "tags": [
     "crw",
     "api"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "refresh": "30s",
   "time": {
@@ -43,6 +43,18 @@
         },
         "options": [],
         "sort": 1
+      },
+      {
+        "type": "textbox",
+        "name": "pod",
+        "label": "Pod regex",
+        "description": "Filter the container charts by pod name. Enter a regular expression that matches the full name.",
+        "query": "crw-.*",
+        "current": {
+          "text": "crw-.*",
+          "value": "crw-.*"
+        },
+        "options": []
       }
     ]
   },
@@ -470,6 +482,374 @@
           "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{crw_service=\"crw-api@file\",namespace=~\"$namespace\"}[$__rate_interval])))",
           "instant": false,
           "range": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "CPU by container",
+      "description": "CPU across matching pods. 100% equals one CPU core. Uses a two-minute Kubernetes average or the Docker CPU sample. The dashboard (pod) fallback includes pod overhead when the container sample is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{container}}",
+          "expr": "100 * sum by (container) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",container!=\"\",container!=\"POD\",pod=~\"$pod\"}[2m])) or sum by (container) (crw_container_cpu_percent{namespace=~\"$namespace\",container!=\"\",container!=\"POD\",pod=~\"$pod\"}) or label_replace(sum((100 * rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",container=\"\",image=\"\"}[2m]) and on(namespace,pod) kube_pod_container_info{namespace=~\"$namespace\",pod=~\"$pod\",container=\"dashboard\"} unless on(namespace,pod) container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",container=\"dashboard\"})), \"container\", \"dashboard (pod)\", \"\", \"\")",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Working memory by container",
+      "description": "Memory working set across matching pods. Requires container metrics. The dashboard (pod) fallback includes pod overhead when the container sample is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{container}}",
+          "expr": "sum by (container) (container_memory_working_set_bytes{namespace=~\"$namespace\",container!=\"\",container!=\"POD\",pod=~\"$pod\"}) or label_replace(sum((container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",container=\"\",image=\"\"} and on(namespace,pod) kube_pod_container_info{namespace=~\"$namespace\",pod=~\"$pod\",container=\"dashboard\"} unless on(namespace,pod) container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",container=\"dashboard\"})), \"container\", \"dashboard (pod)\", \"\", \"\")",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Scrape success",
+      "description": "Successful scrapes as a percentage of known results. Excludes unknown results. No value when all results are unknown or no scrapes occurred.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 6,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "Scrape success",
+          "expr": "100 * (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",outcome=\"success\"}[$__range])) or vector(0)) / (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",outcome=~\"success|failure\"}[$__range])) > 0)",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Scrape outcomes",
+      "description": "Estimated scrape counts by outcome over the selected time range, including unknown results.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 30,
+        "w": 9,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "namePlacement": "left",
+        "valueMode": "text",
+        "sizing": "manual",
+        "minVizHeight": 22
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{outcome}}",
+          "expr": "sort_desc(sum by (outcome) (increase(crw_scrape_results_total{namespace=~\"$namespace\"}[$__range])))",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Scrapes by renderer",
+      "description": "Estimated scrape counts by renderer over the selected time range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 30,
+        "w": 9,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "namePlacement": "left",
+        "valueMode": "text",
+        "sizing": "manual",
+        "minVizHeight": 22
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{renderer}}",
+          "expr": "sort_desc(sum by (renderer) (increase(crw_scrape_renderer_total{namespace=~\"$namespace\"}[$__range])))",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Target hosts",
+      "description": "Estimated scrape counts by host over the selected time range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "namePlacement": "left",
+        "valueMode": "text",
+        "sizing": "manual",
+        "minVizHeight": 22
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "expr": "sort_desc(sum by (host) (increase(crw_scrape_hosts_total{namespace=~\"$namespace\"}[$__range])))",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "bargauge",
+      "title": "Request fields",
+      "description": "Estimated counts of requests containing each tracked field over the selected time range. A request can include multiple fields.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "namePlacement": "left",
+        "valueMode": "text",
+        "sizing": "manual",
+        "minVizHeight": 22
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${source}"
+          },
+          "refId": "A",
+          "legendFormat": "{{field}}",
+          "expr": "sort_desc(sum by (field) (increase(crw_request_fields_total{namespace=~\"$namespace\"}[$__range])))",
+          "instant": true,
+          "range": false
         }
       ]
     }
