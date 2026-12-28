@@ -52,8 +52,7 @@ you want to use. Quit the desktop apps before setup.
 ### Choose a server and apps
 
 Enter your existing CRW base URL, such as `https://crw.example.com`, to use
-Kubernetes
-without starting local containers. Leave the field blank to pull about 10 GB
+Kubernetes without starting local containers. Leave the field blank to pull about 10 GB
 of images and start Docker Compose. Start Docker first for this option.
 Stable uses port 3000 and nightly uses 3001. Both listen on the loopback address.
 
@@ -76,6 +75,12 @@ choose your apps, enter the server address, and click **Install**. Wait for
 the result before ejecting the disk.
 
 ![Mac installer with the three apps and marketplace selected](docs/images/mac.png)
+
+The installer selects all three apps and the marketplace by default.
+Clear `Add the Swack Tools marketplace where supported` for direct setup.
+This leaves existing catalogs in place.
+
+![Direct setup with the same three apps selected](docs/images/mac-direct.png)
 
 ### Windows
 
@@ -114,15 +119,34 @@ aio-crw-setup
 
 Setup adds a local MCP server to `claude_desktop_config.json`.
 With the marketplace option, setup also uses the Claude Code command-line tool if available.
-To add the catalog in Claude Desktop, open **Customize → Plugins → Add →
-Add marketplace → Add from GitHub**. Enter `swack-tools/ai-plugin-marketplace`.
-Choose your channel and click **Install**. Your organization might require approval.
+In Claude Desktop 20.5529.0, open **Plugins → Add → Add marketplace →
+Add from a repository**. Enter `swack-tools/ai-plugin-marketplace`.
+Select the repository and click **Sync**.
 
-![Add the catalog and install a plugin in Claude](docs/images/claude.svg)
+![Check the GitHub address before you click Sync](docs/images/claude-sync.png)
+
+Open **Plugins** and select **swack-tools-community** under **Marketplaces added with Claude Code**
+if it appears there. Choose `Aio crw` or `Aio crw nightly`.
+Click **Add to this computer** if available. Your organization might require approval.
+
+![Added shows the two installed versions in Claude](docs/images/claude-catalog.png)
+
+For the local connection, open **Plugins** and choose `aio-crw` or
+`aio-crw-nightly` under your installed plugins. Expand the server under
+**Overview → Local MCP servers**. Check for `crw_scrape` in **Tools**.
+
+![Claude lists nine tools for the local nightly server](docs/images/claude-tools.png)
 
 ### Set up Codex
 
-Setup uses the local Codex command-line tool. Open **Plugins**, select `Swack Tools Community`,
+The installer calls this option **ChatGPT Desktop (Codex)**.
+It configures local Codex. To add the catalog manually, run the following command.
+
+```sh
+codex plugin marketplace add https://github.com/swack-tools/ai-plugin-marketplace.git
+```
+
+Open **Plugins**, select `Swack Tools Community`,
 and check your channel. If you skipped the catalog, run `codex mcp list` to
 check the direct connection. For a managed workspace, ask an administrator about
 [marketplace import](https://help.openai.com/en/articles/20001504).
@@ -137,12 +161,22 @@ direct installation. To browse more plugins, visit the [marketplace](https://ai.
 For manual installation, extract your channel's Antigravity ZIP from Releases,
 open the extracted folder in a terminal and run `agy plugin install .`
 
-![Download and install an Antigravity plugin](docs/images/agy.svg)
+Restart Antigravity. Open **Plugins → Installed**, choose **This computer**,
+and search for `aio-crw`. Open a card to check its version and MCP server.
+If necessary, run `agy plugin enable aio-crw` or `agy plugin enable aio-crw-nightly`.
 
-Open **Plugins → Marketplace** to browse the client catalog. The following
-screenshot shows that screen. Use the direct installation for AIO CRW.
+![Both channels in Antigravity 2.43.1](docs/images/agy-installed.png)
 
-![Antigravity Plugins Marketplace screen](docs/images/antigravity-marketplace.png)
+Start a new conversation on **This computer**. Ask the agent to use only
+`crw_scrape` from `aio-crw_crw` to fetch `https://example.com` and report
+the title. Expand **Worked for** and **Explored** to check the tool and server.
+
+![Stable 0.0.9 returns Example Domain](docs/images/agy-stable.png)
+
+For nightly, repeat the request with `aio-crw-nightly_crw`.
+Both channels can run together. The tool name alone doesn't identify the channel.
+
+![Nightly 0.0.0-nightly.20261227.52170251555.1 returns Example Domain](docs/images/agy-nightly.png)
 
 ### Verify and update
 
@@ -167,9 +201,28 @@ codex plugin marketplace upgrade swack-tools-community
 codex plugin add aio-crw-nightly@swack-tools-community
 ```
 
-Antigravity refreshes its direct GitHub installation. Restart the client after an update.
+Extract the new Antigravity archive and install it again. Restart the client after an update.
 For direct installations with marketplace setup turned off, or new Docker images,
 run the latest installer again.
+
+### Switch or remove a channel
+
+Install the other channel and check its server in a new conversation.
+The channels have separate settings but copy skills to the same names.
+To remove stable, run only the command for your installation.
+Replace `aio-crw` with `aio-crw-nightly` to remove nightly.
+
+```sh
+agy plugin uninstall aio-crw
+claude plugin uninstall aio-crw@swack-tools-community
+codex plugin remove aio-crw@swack-tools-community
+codex mcp remove aio-crw
+```
+
+The last command applies to a direct Codex connection.
+For Claude Desktop, quit the app, back up `claude_desktop_config.json`,
+and remove only the channel's entry under `mcpServers`. Restart the app.
+Removing a plugin leaves the server, copied skills, and local settings in place.
 
 [Illustrated installation guide](https://swack-tools.github.io/crw-build-aio-mcp/) · [Build from source](docs/build-from-source.md)
 
