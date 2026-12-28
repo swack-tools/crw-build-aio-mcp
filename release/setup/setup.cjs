@@ -132,6 +132,10 @@ async function setup() {
     const payload = path.join(dest,'payload')
     fs.cpSync(path.join(__dirname,'payload'),payload,{recursive:true})
     const compose = ['compose','-p',name,'-f',path.join(payload,'docker-compose.yml')]
+    if (process.env.CRW_MONITORING === '1') {
+      compose.push('-f',path.join(payload,'docker-compose.monitoring.yml'))
+      if (process.env.CRW_GRAFANA === '1') compose.push('-f',path.join(payload,'docker-compose.grafana.yml'))
+    }
     const port = name.endsWith('-nightly') ? '3001' : '3000'
     Object.assign(process.env,{CRW_HOST_PORT:port,CRW_BIND_ADDRESS:'127.0.0.1',
       CRW_TZ:Intl.DateTimeFormat().resolvedOptions().timeZone})
@@ -144,7 +148,7 @@ async function setup() {
     const major = chrome.stdout?.match(/Chrome (\d+)\./)?.[1]
     if(!major || chrome.status !== 0) throw Error('Could not read the Chrome version.')
     process.env.CRW_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/'+major+'.0.0.0 Safari/537.36'
-    run('docker',...compose,'up','-d','--wait')
+    run('docker',...compose,'up','-d','--wait','--remove-orphans')
     endpoint = 'http://127.0.0.1:'+port
   }
   const url = new URL(endpoint)

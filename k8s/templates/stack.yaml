@@ -72,6 +72,9 @@ spec:
     metadata:
       labels: *labels
       annotations:
+{{- if .Values.monitoring.enabled }}
+        checksum/meter: {{ printf "%s%s" (.Files.Get "monitor/routes.yaml") (.Files.Get "monitor/traefik.yaml") | sha256sum }}
+{{- end }}
         checksum/settings: {{ sha256sum $settings | quote }}
     spec:
       automountServiceAccountToken: false
@@ -96,6 +99,25 @@ spec:
           volumeMounts:
             - {name: version, mountPath: /version}
       containers:
+{{- if .Values.monitoring.enabled }}
+        - name: meter
+          image: {{ .Values.monitoring.meterImage | quote }}
+          args: ["--configFile=/config/traefik.yaml"]
+          env:
+            - {name: CRW_BACKEND, value: "http://127.0.0.1:3001"}
+          ports:
+            - {name: metrics, containerPort: 9100}
+          securityContext:
+            <<: *restricted
+            runAsUser: 65534
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 192Mi}
+          volumeMounts:
+            - {name: meter, mountPath: /config, readOnly: true}
+{{- end }}
         - name: crw
           image: "{{ .Values.imagePrefix }}crw:{{ $tag }}"
           command: [sh, -ec]
@@ -106,11 +128,17 @@ spec:
               exec crw-server
           env:
 {{- if .Values.route.enabled }}
+{{- if not .Values.monitoring.enabled }}
             - {name: CRW_SERVER__HOST, value: "0.0.0.0"}
+{{- end }}
             - name: CRW_AUTH__API_KEYS
               valueFrom:
                 secretKeyRef: {name: {{ $name }}-api, key: key}
-{{- else }}
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+            - {name: CRW_SERVER__PORT, value: "3001"}
+{{- end }}
+{{- if or .Values.monitoring.enabled (not .Values.route.enabled) }}
             - {name: CRW_SERVER__HOST, value: "127.0.0.1"}
 {{- end }}
             - {name: CRW_SEARCH__SEARXNG_URL, value: "http://127.0.0.1:8080"}
@@ -193,6 +221,10 @@ spec:
               command: [wget, -q, --spider, "http://127.0.0.1:8080/healthz"]
             timeoutSeconds: 5
       volumes:
+{{- if .Values.monitoring.enabled }}
+        - name: meter
+          configMap: {name: {{ $name }}-meter}
+{{- end }}
         - name: settings
           configMap: {name: {{ $name }}-search}
         - {name: version, emptyDir: {}}

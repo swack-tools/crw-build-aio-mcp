@@ -7,3 +7,27 @@ settings: ""
 
 route:
   enabled: false
+
+monitoring:
+  enabled: false
+  meterImage: traefik:v3.6.7
+  serviceMonitor:
+    enabled: true
+    labels: {}
+    namespace: monitoring
+    podLabels:
+      app.kubernetes.io/name: prometheus
+  grafana:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"
+  dashboard:
+    enabled: true
+    image: python:3.13-alpine
+    prometheusUrl: ""
+    route:
+      enabled: false
+      hostname: ""
+      gateway: ""
+      namespace: ""
+      listener: ""

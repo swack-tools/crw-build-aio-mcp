@@ -10,7 +10,8 @@ listener() { lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1
 
 ours() {
   docker ps --filter "label=com.docker.compose.project=$PROJECT" \
-    --filter "label=com.docker.compose.service=crw" --format '{{.Ports}}' |
+    --format '{{.Label "com.docker.compose.service"}} {{.Ports}}' |
+    grep -E '^(crw|crw-meter) ' |
     grep -q ":$1->"
 }
 

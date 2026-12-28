@@ -194,3 +194,95 @@ The last command applies to a direct Codex connection.
 For Claude Desktop, quit the app, back up `claude_desktop_config.json`,
 and remove only the channel's entry under `mcpServers`. Restart the app.
 Removing a plugin leaves the server, copied skills, and local settings in place.
+
+## Monitor API requests
+
+The optional monitor counts completed HTTP requests to `/v1/` and `/v2/`.
+Traefik sits on the usual API port and sends each request to CRW.
+Prometheus collects counters and latency histograms every 15 seconds.
+The monitor and Grafana use the same measurements. Health checks and
+direct calls to the backend don't count.
+
+![CRW Monitor with synthetic requests and latency trends](images/monitor-overview.png)
+
+The example uses synthetic data. A success means an HTTP 2xx response.
+It doesn't guarantee that a page contains the content you want.
+P50 is the median. P95 and P99 estimate the time within which 95% and
+99% of requests finish. For a queued crawl, this measures the response
+that accepts the job. It excludes the time the job spends in the queue.
+
+### Run the monitor locally
+
+Start with a local installation or a source checkout with built images.
+Use Docker Compose 2.24.4 or later. In the stack directory, add
+`CRW_MONITORING=1` to `.env`. To include Grafana, also set
+`CRW_GRAFANA=1` and set `CRW_GRAFANA_PASSWORD` to a unique password
+before the first start. Keep this file private.
+
+Run `crw-aio up` for the command-line installation or `scripts/up.sh`
+from the repository. For a new setup with the Node.js installer, export
+the same variables in your shell before running setup. Keep them set
+when you repeat setup. Choose different values for `CRW_MONITOR_PORT`
+and `CRW_GRAFANA_PORT` if you run two channels.
+
+![Docker Compose configuration check with both options on](images/monitor-docker.png)
+
+Open [CRW Monitor](http://127.0.0.1:3002/) or sign in to
+[Grafana](http://127.0.0.1:3003/d/crw-aio) as `admin`.
+Both ports bind to localhost. Prometheus has no published port.
+Named volumes keep metrics and Grafana settings across restarts.
+Changing the password variable doesn't reset an existing account.
+
+![Grafana with local test requests](images/monitor-grafana.png)
+
+To turn monitoring off, stop the stack with the same options, remove
+the monitoring settings, and start it again.
+
+### Kubernetes with kube-prometheus-stack
+
+The chart uses an existing Prometheus Operator and Grafana dashboard
+sidecar. Start with the [Kubernetes guide](https://github.com/swack-tools/crw-build-aio-mcp/blob/main/k8s/README.md).
+Copy the `monitoring` section from
+[the example](https://github.com/swack-tools/crw-build-aio-mcp/blob/main/monitoring/values.example.yaml)
+into your private `values.yaml`. Keep the existing API settings.
+
+- Match `serviceMonitor.labels` to the selector on your Prometheus resource.
+  Set `serviceMonitor.namespace` and `serviceMonitor.podLabels` to the namespace
+  and labels of the Prometheus pods. Allow Prometheus to discover the CRW namespace.
+- Set `dashboard.prometheusUrl` to your internal Prometheus service URL.
+  The monitor queries only its own namespace.
+- Set `grafana.enabled` to publish a dashboard ConfigMap. The default label
+  is `grafana_dashboard: "1"`. Match `grafana.labels` to your sidecar and
+  make sure it watches the CRW namespace. Select your Prometheus data
+  source and namespace in **CRW AIO · API performance**.
+
+Preview the resources without printing their contents. The example
+includes an optional route.
+
+![Helm preview of the optional monitoring resources](images/monitor-helm.png)
+
+Run `just k8s-up`. The deployment replaces the CRW pod, so expect a
+brief interruption. Check the target in Prometheus and open the
+monitor through a local connection.
+
+```sh
+kubectl -n crw get servicemonitor,deployments
+kubectl -n crw port-forward service/crw-monitor 3002:8000
+```
+
+To use a private hostname, set `monitoring.dashboard.route.enabled` to
+`true`. Set `hostname`, `gateway`, `namespace`, and `listener` in that
+section. Point DNS at a Gateway API listener with a matching TLS
+certificate. Allow routes from the CRW namespace. Run `just k8s-up` again
+and check `kubectl -n crw describe httproute crw-monitor` for
+`Accepted` and `ResolvedRefs`. The dashboard has no built-in sign-in.
+Use a private gateway or enforce authentication there. Keep Prometheus private.
+
+### Verify the measurements
+
+Call `/v1/capabilities` through your usual API connection. Wait for two
+scrapes, repeat the request, and refresh the dashboard after another scrape.
+Prometheus estimates counts from changes between samples. The first request
+for a new status and method can precede the first sample. Counts can vary
+slightly from exact totals. An idle window has no latency or success rate.
+A dash indicates a missing measurement.

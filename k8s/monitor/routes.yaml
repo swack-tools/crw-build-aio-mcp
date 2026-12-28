@@ -1,0 +1,16 @@
+http:
+  routers:
+    api:
+      entryPoints: [web]
+      rule: PathPrefix(`/v1/`) || PathPrefix(`/v2/`)
+      service: crw-api
+    other:
+      entryPoints: [web]
+      rule: PathPrefix(`/`)
+      service: other
+  services:
+    crw-api: &backend
+      loadBalancer:
+        servers:
+          - url: '{{ env "CRW_BACKEND" }}'
+    other: *backend

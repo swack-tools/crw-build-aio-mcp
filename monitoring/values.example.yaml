@@ -1,0 +1,16 @@
+monitoring:
+  enabled: true
+  serviceMonitor:
+    namespace: monitoring
+    labels:
+      release: metrics
+  grafana:
+    enabled: true
+  dashboard:
+    prometheusUrl: http://metrics-kube-prometheus-prometheus.monitoring.svc:9090
+    route:
+      enabled: false
+      gateway: internal
+      namespace: gateway-system
+      listener: https
+      hostname: status.example.com

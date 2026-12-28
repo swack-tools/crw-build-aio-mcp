@@ -36,3 +36,27 @@ if helm template crw ./k8s "${args[@]}" --set route.enabled=true &>/dev/null; th
   echo 'accepted an incomplete route' >&2
   exit 1
 fi
+
+monitor=(--set monitoring.enabled=true --set monitoring.dashboard.prometheusUrl=http://prometheus.monitoring.svc:9090)
+manifest=$(helm template crw ./k8s "${args[@]}" "${monitor[@]}" --set monitoring.grafana.enabled=true)
+expect 'kind: ServiceMonitor'
+expect 'name: crw-metrics'
+expect 'name: crw-monitor'
+expect 'name: CRW_SERVER__PORT, value: "3001"'
+expect 'name: CRW_SERVER__HOST, value: "127.0.0.1"'
+expect 'targetLabel: crw_service'
+expect 'crw-aio.json:'
+expect 'grafana_dashboard: "1"'
+if grep -q '^kind: HTTPRoute' <<<"$manifest"; then exit 1; fi
+if helm template crw ./k8s "${args[@]}" "${monitor[@]}" --set monitoring.dashboard.route.enabled=true &>/dev/null; then
+  echo 'accepted incomplete monitor route' >&2
+  exit 1
+fi
+manifest=$(helm template crw ./k8s "${args[@]}" "${monitor[@]}" -f values.yaml.example --set route.enabled=true \
+  --set 'monitoring.dashboard.route.enabled=true,monitoring.dashboard.route.hostname=status.example.com,monitoring.dashboard.route.gateway=internal,monitoring.dashboard.route.namespace=gateway-system,monitoring.dashboard.route.listener=https')
+expect 'status.example.com'
+expect 'CRW_AUTH__API_KEYS'
+expect 'crw.example.com'
+manifest=$(helm template crw ./k8s "${args[@]}" --set monitoring.enabled=true,monitoring.dashboard.enabled=false,monitoring.serviceMonitor.enabled=false)
+expect 'name: crw-metrics'
+if grep -Eq '^kind: ServiceMonitor|name: crw-monitor|crw-aio.json:' <<<"$manifest"; then exit 1; fi

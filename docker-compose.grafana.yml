@@ -1,0 +1,17 @@
+services:
+  grafana:
+    image: grafana/grafana:12.3.2
+    restart: unless-stopped
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${CRW_GRAFANA_PASSWORD:?Set CRW_GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - 127.0.0.1:${CRW_GRAFANA_PORT:-3003}:3000
+    volumes:
+      - crw-grafana:/var/lib/grafana
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./k8s/monitor/dashboard.json:/var/lib/grafana/dashboards/crw.json:ro
+volumes:
+  crw-grafana:

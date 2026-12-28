@@ -183,6 +183,10 @@ compose() {
   local files=(-f "$ROOT/docker-compose.yml")
   # up.sh --minimal: the stack without Camoufox (docker-compose.minimal.yml).
   [[ -z "${CRW_MINIMAL:-}" ]] || files+=(-f "$ROOT/docker-compose.minimal.yml")
+  if [[ "${CRW_MONITORING:-0}" == 1 && "${CRW_BASE_ONLY:-0}" != 1 ]]; then
+    files+=(-f "$ROOT/docker-compose.monitoring.yml")
+    [[ "${CRW_GRAFANA:-0}" != 1 ]] || files+=(-f "$ROOT/docker-compose.grafana.yml")
+  fi
   docker compose -p "$PROJECT" --env-file "$ROOT/.env" "${files[@]}" "$@"
 }
 

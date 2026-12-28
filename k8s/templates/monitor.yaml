@@ -1,0 +1,171 @@
+{{- $m := .Values.monitoring }}
+{{- if $m.enabled }}
+{{- $name := .Release.Name }}
+{{- $ui := $m.dashboard }}
+{{- $route := $ui.route }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-meter
+data:
+  traefik.yaml: |
+{{ .Files.Get "monitor/traefik.yaml" | replace `":3000"` (ternary `":3000"` `"127.0.0.1:3000"` .Values.route.enabled) | indent 4 }}
+  routes.yaml: |
+{{ .Files.Get "monitor/routes.yaml" | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-metrics
+  labels:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/name: crw-meter
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/name: crw
+  ports:
+    - {name: metrics, port: 9100, targetPort: metrics}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-metrics
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "Set monitoring.serviceMonitor.namespace" $m.serviceMonitor.namespace | quote }}
+          podSelector:
+            matchLabels:
+{{ required "Set monitoring.serviceMonitor.podLabels" $m.serviceMonitor.podLabels | toYaml | indent 14 }}
+      ports:
+        - {protocol: TCP, port: 9100}
+{{- if $m.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+{{- with $m.serviceMonitor.labels }}
+  labels:
+{{ . | toYaml | indent 4 }}
+{{- end }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw-meter
+  endpoints:
+    - port: metrics
+      interval: 15s
+      metricRelabelings:
+        - sourceLabels: [exported_service]
+          targetLabel: crw_service
+{{- end }}
+{{- if $m.grafana.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-grafana
+  labels:
+{{ $m.grafana.labels | toYaml | indent 4 }}
+data:
+  crw-aio.json: |
+{{ .Files.Get "monitor/dashboard.json" | indent 4 }}
+{{- end }}
+{{- if $ui.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-monitor
+data:
+  index.html: |
+{{ .Files.Get "monitor/index.html" | indent 4 }}
+  server.py: |
+{{ .Files.Get "monitor/server.py" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-monitor
+spec:
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw-monitor
+  template:
+    metadata:
+      labels: *labels
+      annotations:
+        checksum/ui: {{ printf "%s%s" (.Files.Get "monitor/server.py") (.Files.Get "monitor/index.html") | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/os: linux}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: dashboard
+          image: {{ $ui.image | quote }}
+          command: [python, -B, /app/server.py]
+          env:
+            - name: PROMETHEUS_URL
+              value: {{ required "Set monitoring.dashboard.prometheusUrl" $ui.prometheusUrl | quote }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {memory: 128Mi}
+          readinessProbe:
+            httpGet: {port: 8000, path: /}
+          volumeMounts:
+            - {name: ui, mountPath: /app, readOnly: true}
+      volumes:
+        - name: ui
+          configMap: {name: {{ $name }}-monitor}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-monitor
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/name: crw-monitor
+  ports:
+    - {name: http, port: 8000, targetPort: 8000}
+{{- if $route.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}-monitor
+spec:
+  parentRefs:
+    - name: {{ required "Set monitoring.dashboard.route.gateway" $route.gateway | quote }}
+      namespace: {{ required "Set monitoring.dashboard.route.namespace" $route.namespace | quote }}
+      sectionName: {{ required "Set monitoring.dashboard.route.listener" $route.listener | quote }}
+  hostnames:
+    - {{ required "Set monitoring.dashboard.route.hostname" $route.hostname | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ $name }}-monitor
+          port: 8000
+{{- end }}
+{{- end }}
+{{- end }}
