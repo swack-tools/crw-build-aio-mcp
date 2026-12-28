@@ -635,7 +635,7 @@
           },
           "refId": "A",
           "legendFormat": "Scrape success",
-          "expr": "100 * (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",outcome=\"success\"}[$__range])) or vector(0)) / (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",outcome=~\"success|failure\"}[$__range])) > 0)",
+          "expr": "100 * (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",pod=~\"$pod\",outcome=\"success\"}[$__range])) or vector(0)) / (sum(increase(crw_scrape_results_total{namespace=~\"$namespace\",pod=~\"$pod\",outcome=~\"success|failure\"}[$__range])) > 0)",
           "instant": true,
           "range": false
         }
@@ -688,7 +688,7 @@
           },
           "refId": "A",
           "legendFormat": "{{outcome}}",
-          "expr": "sort_desc(sum by (outcome) (increase(crw_scrape_results_total{namespace=~\"$namespace\"}[$__range])))",
+          "expr": "sort_desc(sum by (outcome) (increase(crw_scrape_results_total{namespace=~\"$namespace\",pod=~\"$pod\"}[$__range])))",
           "instant": true,
           "range": false
         }
@@ -741,7 +741,7 @@
           },
           "refId": "A",
           "legendFormat": "{{renderer}}",
-          "expr": "sort_desc(sum by (renderer) (increase(crw_scrape_renderer_total{namespace=~\"$namespace\"}[$__range])))",
+          "expr": "sort_desc(sum by (renderer) (increase(crw_scrape_renderer_total{namespace=~\"$namespace\",pod=~\"$pod\"}[$__range])))",
           "instant": true,
           "range": false
         }
@@ -794,7 +794,7 @@
           },
           "refId": "A",
           "legendFormat": "{{host}}",
-          "expr": "sort_desc(sum by (host) (increase(crw_scrape_hosts_total{namespace=~\"$namespace\"}[$__range])))",
+          "expr": "sort_desc(sum by (host) (increase(crw_scrape_hosts_total{namespace=~\"$namespace\",pod=~\"$pod\"}[$__range])))",
           "instant": true,
           "range": false
         }
@@ -847,7 +847,7 @@
           },
           "refId": "A",
           "legendFormat": "{{field}}",
-          "expr": "sort_desc(sum by (field) (increase(crw_request_fields_total{namespace=~\"$namespace\"}[$__range])))",
+          "expr": "sort_desc(sum by (field) (increase(crw_request_fields_total{namespace=~\"$namespace\",pod=~\"$pod\"}[$__range])))",
           "instant": true,
           "range": false
         }

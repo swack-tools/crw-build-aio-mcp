@@ -13,7 +13,9 @@ scrape_configs:
         replacement: 'crw-api@file'
   - job_name: crw-results
     static_configs:
-      - targets: ['crw-observer:9200', 'crw-monitor:8000']
+      - targets: ['crw-observer:9200']
+        labels: {pod: crw-observer}
+      - targets: ['crw-monitor:8000']
   - job_name: crw
     static_configs:
       - targets: ['crw:3000']

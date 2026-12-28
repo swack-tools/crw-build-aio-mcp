@@ -17,10 +17,17 @@ CACHE = {}
 LOCK = threading.Lock()
 
 
+def service_scope():
+    if not os.getenv("POD_NAMESPACE"):
+        return ""
+    service = os.getenv("CRW_RELEASE", "crw") + "-metrics"
+    return 'namespace=' + json.dumps(os.environ["POD_NAMESPACE"]) + ',service=' + json.dumps(service)
+
+
 def queries(window):
     labels = 'crw_service="crw-api@file"'
     if os.getenv("POD_NAMESPACE"):
-        labels += ',namespace=' + json.dumps(os.environ["POD_NAMESPACE"])
+        labels += "," + service_scope()
     counter = 'traefik_service_requests_total'
     total = f'sum(increase({counter}{{{labels}}}[{window}]))'
     good = f'sum(increase({counter}{{{labels},code=~"2.."}}[{window}]))'
@@ -84,7 +91,7 @@ def detail_queries(window):
         ("hosts", "scrape_hosts", "host"),
         ("metadata", "request_fields", "field"),
     ]:
-        expr = f'sum by({label})(increase(crw_{metric}_total{{{scope}}}[{window}]))'
+        expr = f'sum by({label})(increase(crw_{metric}_total{{{service_scope()}}}[{window}]))'
         expressions[key] = (label, expr)
     return expressions
 
