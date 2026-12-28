@@ -76,7 +76,7 @@ function install(target,marketplace) {
   if(target===1) {
     desktop()
     if(marketplace) {
-      console.log('In Claude Desktop open Customize > Plugins > Add marketplace and enter '+market)
+      console.log('In Claude Desktop open Plugins > Add > Add marketplace > Add from a repository and sync '+market)
       if(!register('claude',market)) return
       run('claude','plugin','install',name+'@'+catalog)
     }
