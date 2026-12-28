@@ -4,7 +4,9 @@ import json
 import os
 import re
 import runpy
+import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -27,6 +29,43 @@ def plan(run):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_base_mirror(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mirror = Path(tmp) / "mirror"
+            primary = "https://codeberg.org/searxng/base.git"
+            github = "https://github.com/searxng/base.git"
+            env = dict(os.environ, CRW_HOME=tmp, FETCH_RETRY_DELAYS="0",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                       GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_COUNT="2",
+                       GIT_CONFIG_KEY_0=f"url.{tmp}/missing.insteadOf", GIT_CONFIG_VALUE_0=primary,
+                       GIT_CONFIG_KEY_1=f"url.{mirror}.insteadOf", GIT_CONFIG_VALUE_1=github)
+            env.pop("SRC_SEARXNG_BASE", None)
+            env.pop("SEARXNG_BASE_REF", None)
+
+            def git(directory, *args):
+                return subprocess.check_output(["git", "-C", directory, *args],
+                                               env=env, text=True).strip()
+
+            def commit():
+                git(mirror, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                    "commit", "--quiet", "--allow-empty", "-m", "test")
+                return git(mirror, "rev-parse", "HEAD")
+
+            mirror.mkdir()
+            git(mirror, "init", "-q", "-b", "main")
+            first = commit()
+            fetch = [ROOT / "scripts/fetch-sources.sh", "--quiet", "searxng-base"]
+            checkout = Path(tmp) / "src/searxng-base"
+            subprocess.run(fetch, env=env, check=True, capture_output=True)
+            self.assertEqual(git(checkout, "config", "remote.origin.url"), primary)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), first)
+            second = commit()
+            subprocess.run(fetch[:1] + ["--update"] + fetch[1:], env=env, check=True, capture_output=True)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), second)
+            env["SEARXNG_BASE_REF"] = first
+            subprocess.run(fetch[:1] + ["--update"] + fetch[1:], env=env, check=True, capture_output=True)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), first)
+
     def test_cached(self):
         cached = plan("")
         self.assertEqual(cached["build"], "[]")

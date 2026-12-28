@@ -154,3 +154,11 @@ direct Claude Desktop setup, and uninstall the MSI. After publishing both
 channels, run **Verify published Windows installers** from Actions to check
 the latest stable and nightly downloads on both architectures. The jobs
 check local configuration without signing in to a desktop client.
+
+## SearXNG base availability
+
+If `codeberg.org` fails during a clone or update, the fetch script tries
+[SearXNG's GitHub mirror](https://github.com/searxng/base). The mirror can
+lag behind `codeberg.org`. Check `SEARXNG_BASE_REF` in the release's
+`upstream-commits.txt` for the exact revision. The image jobs still require
+that revision. Future updates try `codeberg.org` first.

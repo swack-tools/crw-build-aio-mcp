@@ -28,6 +28,22 @@ retry() {
   "$@"
 }
 
+# A partial clone could still need Codeberg for a pinned checkout. Keep the
+# small base repository complete and retain the canonical origin for updates.
+base_mirror=https://github.com/searxng/base.git
+clone_base() {
+  if git clone --quiet "$url" "$dir"; then return 0; fi
+  warn "Codeberg clone failed; trying the SearXNG GitHub mirror"
+  git clone --quiet "$base_mirror" "$dir" &&
+    git -C "$dir" remote set-url origin "$url"
+}
+
+fetch_base() {
+  if git -C "$dir" fetch --quiet --tags --force origin; then return 0; fi
+  warn "Codeberg fetch failed; trying the SearXNG GitHub mirror"
+  git -C "$dir" fetch --quiet --tags --force "$base_mirror" '+refs/heads/*:refs/remotes/origin/*'
+}
+
 wanted=("$@")
 summary=()
 
@@ -55,10 +71,18 @@ for entry in "${SOURCES[@]}"; do
       continue
     fi
     revert_patches "$name"
-    retry git -C "$dir" fetch --quiet --tags --force origin
+    if [[ "$name" == searxng-base && "$(git -C "$dir" config --get remote.origin.url)" == "$url" ]]; then
+      retry fetch_base
+    else
+      retry git -C "$dir" fetch --quiet --tags --force origin
+    fi
   else
     log "cloning $name"
-    retry git clone --quiet --filter=blob:none "$url" "$dir"
+    if [[ "$name" == searxng-base ]]; then
+      retry clone_base
+    else
+      retry git clone --quiet --filter=blob:none "$url" "$dir"
+    fi
   fi
 
   if [[ -n "$ref" ]] && ! git -C "$dir" show-ref --verify --quiet "refs/remotes/origin/$ref"; then
