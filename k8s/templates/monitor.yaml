@@ -149,6 +149,31 @@ spec:
     app.kubernetes.io/name: crw-monitor
   ports:
     - {name: http, port: 8000, targetPort: 8000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-monitor
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/name: crw-monitor
+  policyTypes: [Ingress]
+{{- if $route.enabled }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "Set monitoring.dashboard.route.namespace" $route.namespace | quote }}
+          podSelector:
+            matchLabels:
+{{ required "Set monitoring.dashboard.route.proxyLabels" $route.proxyLabels | toYaml | indent 14 }}
+      ports:
+        - {protocol: TCP, port: 8000}
+{{- else }}
+  ingress: []
+{{- end }}
 {{- if $route.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1

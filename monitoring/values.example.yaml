@@ -14,3 +14,5 @@ monitoring:
       namespace: gateway-system
       listener: https
       hostname: status.example.com
+      proxyLabels:
+        gateway.networking.k8s.io/gateway-name: internal

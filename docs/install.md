@@ -272,7 +272,8 @@ kubectl -n crw port-forward service/crw-monitor 3002:8000
 
 To use a private hostname, set `monitoring.dashboard.route.enabled` to
 `true`. Set `hostname`, `gateway`, `namespace`, and `listener` in that
-section. Point DNS at a Gateway API listener with a matching TLS
+section. Set `proxyLabels` to match the gateway pods. Use a cluster
+that enforces NetworkPolicy. Point DNS at a Gateway API listener with a matching TLS
 certificate. Allow routes from the CRW namespace. Run `just k8s-up` again
 and check `kubectl -n crw describe httproute crw-monitor` for
 `Accepted` and `ResolvedRefs`. The dashboard has no built-in sign-in.
