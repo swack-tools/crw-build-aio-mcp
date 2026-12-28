@@ -1,6 +1,6 @@
 {
   "name": "aio-crw",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "AIO CRW connects search, scrape, map, and crawl to your CRW server.",
   "author": {
     "name": "Swack Tools"
