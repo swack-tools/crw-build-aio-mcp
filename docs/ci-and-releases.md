@@ -146,3 +146,11 @@ checksums. Published releases are immutable: use a new version for a correction.
 Nightly runs create a unique prerelease tag and release, leave the stable release
 marked as latest, and advance `plugins-nightly` after publication. Stable releases
 advance `plugins-stable`.
+
+## Verify Windows packages
+
+The package jobs compare every staged file with the installed copy, run
+direct Claude Desktop setup, and uninstall the MSI. After publishing both
+channels, run **Verify published Windows installers** from Actions to check
+the latest stable and nightly downloads on both architectures. The jobs
+check local configuration without signing in to a desktop client.
