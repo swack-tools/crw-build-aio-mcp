@@ -123,11 +123,12 @@ def details(window):
 def docker_metrics():
     path = Path("/stats/containers.prom")
     try:
-        if time.time() - path.stat().st_mtime < 60:
-            return path.read_bytes()
+        if time.time() - path.stat().st_mtime >= 60:
+            return b""
+        return path.read_bytes()
     except FileNotFoundError:
-        pass
-    return b""
+        # Host collection is optional and starts after Compose.
+        return b""
 
 
 class Handler(BaseHTTPRequestHandler):
