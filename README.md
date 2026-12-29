@@ -137,6 +137,21 @@ For the local connection, open **Plugins** and choose `aio-crw` or
 
 ![Claude lists nine tools for the local nightly server](docs/images/claude-tools.png)
 
+To test a local connection, start a new chat in **Claude**. Ask “Use only
+`aio-crw` to call `crw_scrape` with just the URL `https://example.com`.
+Return the page title, server, and tool.” If Claude asks, check the server
+and URL before you choose **Allow once**.
+
+![Claude returns Example Domain through the stable server](docs/images/claude-stable.png)
+
+AIO CRW 0.0.11 shows `aio-crw` as the server. For AIO CRW - Nightly,
+start another chat and replace `aio-crw` with `aio-crw-nightly`.
+
+![Claude returns Example Domain through the nightly server](docs/images/claude-nightly.png)
+
+Nightly `0.0.0-nightly.20261228.52340826389.1` returned the same title
+through `aio-crw-nightly`. Both tests used local MCP servers.
+
 ### Set up Codex
 
 The installer calls this option **ChatGPT Desktop (Codex)**.
