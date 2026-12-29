@@ -13,6 +13,20 @@ const dest = path.join(home,'.config',name)
 const refreshFile = path.join(dest,'refresh.cjs')
 const refreshList = path.join(dest,'refresh.json')
 const choices = ['Antigravity','Claude Desktop','ChatGPT Desktop']
+// Node resolves Homebrew links to a Cellar revision that upgrades can remove.
+// Persist the formula's opt link only when it selects this exact executable.
+function registeredNode() {
+  const executable = process.execPath
+  if (process.platform !== 'darwin') return executable
+  const keg = executable.match(/^(.+)\/Cellar\/(node(?:@\d+)?)\/[^/]+\/bin\/node$/)
+  if (!keg) return executable
+  const link = path.join(keg[1],'opt',keg[2],'bin','node')
+  try {
+    if (fs.realpathSync(link) === executable) return link
+  } catch { /* Missing or inaccessible opt link. */ }
+  return executable
+}
+
 // Windows cannot exec npm's .cmd launchers directly. Use the package's Node entry point.
 function invoke(command,args,options) {
   if(win && (command==='codex'||command==='claude')) {
@@ -53,7 +67,7 @@ function desktop() {
   const file = path.join(dir,'Claude','claude_desktop_config.json')
   const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {}
   data.mcpServers ??= {}
-  data.mcpServers[name] = {command:process.execPath,args:[path.join(dest,'plugin','server.cjs')]}
+  data.mcpServers[name] = {command:registeredNode(),args:[path.join(dest,'plugin','server.cjs')]}
   save(file,JSON.stringify(data,null,2)+'\n')
 }
 function copySkills(target) {
@@ -85,7 +99,7 @@ function install(target,marketplace) {
     if(marketplace) {
       register('codex','https://github.com/'+market+'.git')
       run('codex','plugin','add',name+'@'+catalog)
-    } else run('codex','mcp','add',name,'--',process.execPath,path.join(dest,'plugin','server.cjs'))
+    } else run('codex','mcp','add',name,'--',registeredNode(),path.join(dest,'plugin','server.cjs'))
   }
 }
 async function setup() {
