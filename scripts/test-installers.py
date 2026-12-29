@@ -60,19 +60,30 @@ class Installer(unittest.TestCase):
                 (root / '.claude-plugin').mkdir()
                 (root / '.claude-plugin/plugin.json').write_text('{"name":"aio-crw","version":"1.2.3"}')
                 shutil.copy('release/setup/server.cjs',root)
-                calls = [('crw_extract',{'urls':['https://example.com'],'schema':{'type':'object'}}),
+                scrape_args = [{'url':'https://example.com', **options}
+                               for options in ({}, {'renderJs':False}, {'renderJs':True})]
+                calls = [('crw_scrape',args) for args in scrape_args]
+                calls += [('crw_extract',{'urls':['https://example.com'],'schema':{'type':'object'}}),
                          ('crw_check_extract_status',{'id':'job/1'}),
                          ('crw_cancel_extract',{'id':'job/1'}),
                          ('crw_check_crawl_status',{'id':'job/2'}),
                          ('crw_parse_file',{'contentBase64':'JVBERi0=','filename':'test.pdf','formats':['markdown']})]
-                requests = ''.join(json.dumps({'id':i,'method':'tools/call',
+                requests = json.dumps({'id':'list','method':'tools/list'})+'\n'
+                requests += ''.join(json.dumps({'id':i,'method':'tools/call',
                     'params':{'name':name,'arguments':args}})+'\n' for i,(name,args) in enumerate(calls))
                 env = dict(os.environ,HOME=tmp,CRW_API_URL=f'http://127.0.0.1:{api.server_port}',CRW_API_KEY='test-key')
                 output = subprocess.check_output(['node',str(root/'server.cjs')],env=env,input=requests,text=True)
-                self.assertEqual(len(output.splitlines()),5)
-                self.assertTrue(all(not json.loads(line)['result']['isError'] for line in output.splitlines()))
+                results = {reply['id']:reply['result'] for reply in map(json.loads,output.splitlines())}
+                schemas = {tool['name']:tool['inputSchema'] for tool in results.pop('list')['tools']}
+                self.assertEqual(schemas['crw_scrape']['properties']['renderJs']['type'],'boolean')
+                self.assertEqual(schemas['crw_scrape']['required'],['url'])
+                self.assertEqual(set(results),set(range(len(calls))))
+                self.assertTrue(all(not result['isError'] for result in results.values()))
+                bodies = [json.dumps(json.loads(body),sort_keys=True) for method,route,_,body in received
+                          if (method,route)==('POST','/v1/scrape')]
+                self.assertCountEqual(bodies,[json.dumps(args,sort_keys=True) for args in scrape_args])
                 routes = {(method,route):(headers,body) for method,route,headers,body in received}
-                self.assertEqual(set(routes),{('POST','/v1/extract'),('GET','/v1/extract/job%2F1'),
+                self.assertEqual(set(routes),{('POST','/v1/scrape'),('POST','/v1/extract'),('GET','/v1/extract/job%2F1'),
                     ('DELETE','/v1/extract/job%2F1'),('GET','/v1/crawl/job%2F2'),('POST','/v2/parse')})
                 self.assertEqual(routes[('POST','/v1/extract')][0]['prefer'],'respond-async')
                 headers,body = routes[('POST','/v2/parse')]
