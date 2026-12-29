@@ -30,8 +30,10 @@ function checkUpdates() {
 }
 const tools = ['scrape','search','map','crawl'].map(method => {
   const field = method === 'search' ? 'query' : 'url'
+  const properties = {[field]:{type:'string'}}
+  if (method === 'scrape') properties.renderJs = {type:'boolean'}
   return {name: 'crw_'+method, description: 'CRW '+method+' using the configured API',
-    inputSchema: {type:'object',properties:{[field]:{type:'string'}},required:[field],additionalProperties:true}}
+    inputSchema: {type:'object',properties,required:[field],additionalProperties:true}}
 })
 for(const operation of ['check_crawl_status','check_extract_status','cancel_extract']) {
   tools.push({name:'crw_'+operation,description:'CRW '+operation+' using a job ID',
