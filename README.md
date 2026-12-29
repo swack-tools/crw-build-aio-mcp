@@ -170,6 +170,12 @@ Restart the selected apps. In a new conversation, ask the agent to use
 `crw_scrape` on `https://example.com` and report the title. Expect **Example Domain**.
 If tools are missing, check that the app can run `node` and reach your endpoint.
 
+On macOS, if a Homebrew Node.js upgrade broke an older setup, rerun the
+latest installer once for each affected channel. Keep your previous app and
+endpoint choices, then restart the apps. For Claude Desktop and direct Codex
+connections, the installer uses Homebrew’s stable `opt` path when it points to
+the same Node.js executable.
+
 Each successful nightly publishes a new plugin version and moves the
 `plugins-nightly` branch. Stable follows `plugins-stable`. With the marketplace checked, the
 nightly installer updates its local plugin copy, including Claude Desktop, and checks
