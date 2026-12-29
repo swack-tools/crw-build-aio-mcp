@@ -161,8 +161,19 @@ It configures local Codex. To add the catalog manually, run the following comman
 codex plugin marketplace add https://github.com/swack-tools/ai-plugin-marketplace.git
 ```
 
-Open **Plugins**, select `Swack Tools Community`,
-and check your channel. If you skipped the catalog, run `codex mcp list` to
+Open **Plugins** and select `Swack Tools Community`. Choose **AIO CRW**
+for stable or **AIO CRW - Nightly** for nightly. If you prefer the command
+line, run the command for your channel.
+
+```sh
+# Stable
+codex plugin add aio-crw@swack-tools-community
+
+# Nightly
+codex plugin add aio-crw-nightly@swack-tools-community
+```
+
+If you skipped the catalog, run `codex mcp list` to
 check the direct connection. For a managed workspace, ask an administrator about
 [marketplace import](https://help.openai.com/en/articles/20001504).
 A local installation can't grant workspace permissions.
@@ -171,12 +182,21 @@ A local installation can't grant workspace permissions.
 
 *Illustration of the marketplace. Your plugin list may differ.*
 
-In Codex 26.1218.51550, start a new local chat for each channel.
-For stable, ask “Use only `crw_scrape` from `aio-crw` to fetch
-`https://example.com` and report the first heading.”
+Start a new local chat for each channel. For stable, ask “Use only
+`crw_scrape` from `aio-crw` to fetch `https://example.com` with
+`renderJs` set to false. Report the page title, HTTP status, and server.”
 For nightly, replace `aio-crw` with `aio-crw-nightly`.
-If Codex asks for approval, check the server and URL before you allow the call.
-Look for **Example Domain** in the response.
+
+If Codex asks for approval, check the server and URL first. Expand the tool
+call and check the server name. Both channels use `crw_scrape`, so the tool
+name alone can't tell you which channel ran.
+
+In ChatGPT Desktop (Codex 26.1218.102019) on macOS, both tests returned
+**Example Domain** with HTTP 200. Your installed versions may differ.
+
+- **AIO CRW** version `0.0.14` used `aio-crw`.
+- **AIO CRW - Nightly** version `0.0.0-nightly.20261229.52590434058.1`
+  used `aio-crw-nightly`.
 
 ### Antigravity
 
