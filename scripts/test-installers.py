@@ -189,6 +189,60 @@ class Installer(unittest.TestCase):
                         commit=dict(tree=dict(sha='b'*40)))))+");")
                     subprocess.run(command,env=env,check=True,capture_output=True)
 
+    def test_homebrew_node_registration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(os.environ, HOME=str(root), PATH=str(root)+os.pathsep+os.environ['PATH'])
+            codex = root/'codex'
+            codex.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/codex-args"\n')
+            codex.chmod(0o755)
+            shutil.copy('release/setup/setup.cjs',root)
+            config = root/'Library/Application Support/Claude/claude_desktop_config.json'
+            config.parent.mkdir(parents=True)
+            other = {'command':'unrelated','args':['keep']}
+            config.write_text(json.dumps({'mcpServers':{'other':other},'theme':'dark'}))
+            (root/'bin').mkdir()
+            shutil.copy(codex,root/'bin/node')
+            preload = root/'node-path.cjs'
+            preload.write_text("Object.defineProperty(process,'platform',{value:'darwin'})\n"
+                               "Object.defineProperty(process,'execPath',{value:process.env.TEST_NODE})\n")
+            for prefix,formula,version,name in [
+                ('opt/homebrew','node','1.2.3','aio-crw'),
+                ('usr/local','node@22','0.0.0-nightly.20261227.1','aio-crw-nightly')
+            ]:
+                with self.subTest(prefix=prefix):
+                    subprocess.run(['python3','scripts/plugin.py',version,tmp],check=True)
+                    plugin = root/'plugin'
+                    if plugin.exists():
+                        shutil.rmtree(plugin)
+                    (root/name).rename(plugin)
+                    brew = root/prefix
+                    keg = brew/'Cellar'/formula/'22.0.0'
+                    node = keg/'bin/node'
+                    node.parent.mkdir(parents=True)
+                    node.write_text('fixture')
+                    node.chmod(0o755)
+                    link = brew/'opt'/formula
+                    link.parent.mkdir(parents=True)
+                    command = ['node','--require',str(preload),str(root/'setup.cjs'),'--app=1','--app=2',
+                               '--no-marketplace','--endpoint=https://crw.example.com']
+                    for target,expected in [(None,node),(root,node),(keg,link/'bin/node')]:
+                        if target:
+                            link.unlink(missing_ok=True)
+                            link.symlink_to(target)
+                        subprocess.run(command,env=dict(env,TEST_NODE=str(node)),check=True,capture_output=True)
+                        data = json.loads(config.read_text())
+                        self.assertEqual(data['theme'],'dark')
+                        self.assertEqual(data['mcpServers']['other'],other)
+                        self.assertEqual(data['mcpServers'][name]['command'],str(expected))
+                        self.assertEqual((root/'codex-args').read_text().splitlines()[4],str(expected))
+                    newer = keg.with_name('22.0.1')
+                    keg.rename(newer)
+                    link.unlink()
+                    link.symlink_to(newer)
+                    self.assertFalse(node.exists())
+                    self.assertTrue(Path(data['mcpServers'][name]['command']).samefile(newer/'bin/node'))
+
     def test_channels(self):
         for version, name in [('1.2.3', 'aio-crw'), ('0.0.0-nightly.20261227.1', 'aio-crw-nightly')]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
