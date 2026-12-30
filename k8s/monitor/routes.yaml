@@ -1,5 +1,10 @@
 http:
   routers:
+    observed:
+      entryPoints: [web]
+      rule: PathRegexp(`^/v[12]/(scrape|search|capabilities)$`)
+      priority: 100
+      service: crw-observed
     api:
       entryPoints: [web]
       rule: PathPrefix(`/v1/`) || PathPrefix(`/v2/`)
@@ -9,6 +14,10 @@ http:
       rule: PathPrefix(`/`)
       service: other
   services:
+    crw-observed:
+      loadBalancer:
+        servers:
+          - url: '{{ env "CRW_OBSERVER" }}'
     crw-api: &backend
       loadBalancer:
         servers:

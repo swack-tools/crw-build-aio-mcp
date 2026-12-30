@@ -30,8 +30,14 @@ section { display:grid; gap:14px; grid-template-columns:repeat(5,1fr) }
 article { min-width:0; background:white; padding:18px 21px; border:1px solid #e1e6f0; box-shadow:0 2px 4px #17386905; border-radius:14px }
 b { display:block; font-size:clamp(20px,2.2vw,32px); margin-top:6px; letter-spacing:-.8px; overflow-wrap:anywhere }
 i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:7px }
-#charts { margin-top:14px; grid-template-columns:repeat(2,1fr) }
+#charts, #details { margin-top:14px; grid-template-columns:repeat(2,1fr) }
 #charts article:last-child { grid-column:1/-1 }
+#details dl { max-height:236px; overflow:auto; margin:12px 0 0 }
+#details dl div { display:grid; grid-template-columns:1fr auto; gap:12px; padding:8px 0; border-top:1px solid #edf0f5 }
+#details dt { overflow-wrap:anywhere }
+#details dd { margin:0; font-weight:600 }
+#details .notice { margin:14px 0 4px }
+#details strong { color:#007363 }
 .plot { position:relative; margin-top:15px }
 .plot svg { display:block; width:100%; font-size:11px; fill:#63728b; overflow:visible }
 .empty { position:absolute; inset:0; display:grid; place-items:center; font-size:13px; color:#55647c }
@@ -44,7 +50,7 @@ footer { margin:18px 0 28px }
   article { padding:13px }
 }
 @media(max-width:680px) {
-  #charts { grid-template-columns:1fr }
+  #charts, #details { grid-template-columns:1fr }
   nav span { display:none }
   .label { font-size:12px }
   b { font-size:clamp(16px,4.7vw,20px) }
@@ -85,6 +91,7 @@ footer { margin:18px 0 28px }
   <div id="message" role="alert"></div>
   <section id="summary" aria-label="Latest measurements"></section>
   <section id="charts" aria-label="Trends"></section>
+  <section id="details" aria-label="Scrape and container metrics"></section>
   <footer>Each point covers the selected rolling window. Prometheus estimates request counts from counter changes and latency percentiles from histogram buckets. Gaps indicate missing measurements.</footer>
 </main>
 <script>
@@ -92,7 +99,7 @@ footer { margin:18px 0 28px }
 const el = id => document.getElementById(id);
 const metrics = {
   total: ['Requests', '#6250df'],
-  success: ['Success rate', '#008a76'],
+  success: ['HTTP success', '#008a76'],
   p50: ['P50', '#008aaf'],
   p95: ['P95', '#7053e8'],
   p99: ['P99', '#df7029']
@@ -155,7 +162,7 @@ function chart(title, keys, series, width) {
   return heading+'<div class="plot"><svg role="img" aria-label="'+title+'" height="180">'+svg+'</svg></div>';
 }
 
-const groups = [['Requests',['total']], ['Success rate',['success']], ['Response latency',['p50','p95','p99']]];
+const groups = [['Requests',['total']], ['HTTP success rate',['success']], ['Response latency',['p50','p95','p99']]];
 const keys = Object.keys(metrics);
 const empty = Object.fromEntries(keys.map(k => [k,[]]));
 let current = empty;
@@ -170,17 +177,86 @@ function render(series) {
   });
 }
 
+const panels = [
+  ['scrape', 'Scrape outcomes', 'CRW success with a 2xx target status. Unknown results excluded.'],
+  ['renderer', 'Scrapes by renderer', 'Final renderer reported by each synchronous scrape.'],
+  ['cpu', 'Container CPU', 'One core is 100%. Two-minute Kubernetes average or latest Docker sample.'],
+  ['memory', 'Container memory', 'Latest measurement per container.'],
+  ['hosts', 'Target hostnames', 'Counts appear only when hostname reporting is enabled.'],
+  ['metadata', 'Request metadata', 'A request can contribute to more than one field.']
+];
+
+function detailValue(key, value) {
+  if (key === 'cpu') return number(value)+'%';
+  if (key === 'memory') {
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    let i = 0;
+    while (value >= 1024 && i < units.length-1) { value /= 1024; i++; }
+    return number(value)+' '+units[i];
+  }
+  return number(Math.round(value));
+}
+
+function append(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function renderDetails(data, notice) {
+  const cards = document.createDocumentFragment();
+  for (const [key, title, hint] of panels) {
+    const card = append(cards, 'article', '');
+    const heading = append(card, 'div', '');
+    heading.className = 'row';
+    append(heading, 'h2', title);
+    append(card, 'p', hint);
+    const rows = data?.[key];
+    if (!Array.isArray(rows) || !rows.every(row =>
+      typeof row?.label === 'string' && Number.isFinite(row.value) && row.value >= 0)) {
+      append(card, 'p', notice || 'Metric unavailable').className = 'notice';
+      continue;
+    }
+    if (!rows.length) {
+      append(card, 'p', 'No measurements').className = 'notice';
+      continue;
+    }
+    if (key === 'scrape') {
+      const sum = outcome => rows.reduce((n,row) => n + (row.label === outcome ? row.value : 0), 0);
+      const success = sum('success');
+      const known = success + sum('failure');
+      append(heading, 'strong', known ? number(100*success/known)+'% successful' : 'No known outcomes');
+    }
+    const list = append(card, 'dl', '');
+    for (const row of rows) {
+      const pair = append(list, 'div', '');
+      append(pair, 'dt', row.label);
+      append(pair, 'dd', detailValue(key, row.value));
+    }
+  }
+  el('details').replaceChildren(cards);
+}
+
 let pending;
-async function refresh() {
-  pending?.abort();
-  const controller = new AbortController();
-  pending = controller;
-  const timer = setTimeout(() => controller.abort(), 25000);
-  el('refresh').disabled = true;
+async function request(path, controller) {
+  const response = await fetch(path+'?window='+el('window').value, {cache:'no-store', signal:controller.signal});
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+async function loadDetails(controller) {
   try {
-    const response = await fetch('/api?window='+el('window').value, {cache:'no-store', signal:controller.signal});
-    if (!response.ok) throw new Error();
-    const series = await response.json();
+    const data = await request('/details', controller);
+    if (controller === pending) renderDetails(data);
+  } catch {
+    if (controller === pending) renderDetails(null, 'Could not load details.');
+  }
+}
+
+async function loadOverview(controller) {
+  try {
+    const series = await request('/api', controller);
     if (controller !== pending) return;
     for (const key of keys) {
       if (!Array.isArray(series[key]) || !series[key].every(point =>
@@ -201,6 +277,17 @@ async function refresh() {
     el('status').textContent = 'Unavailable';
     el('updated').textContent = 'Refresh failed';
     el('message').textContent = 'Could not load metrics. Check the monitor and Prometheus connection.';
+  }
+}
+
+async function refresh() {
+  pending?.abort();
+  const controller = new AbortController();
+  pending = controller;
+  const timer = setTimeout(() => controller.abort(), 25000);
+  el('refresh').disabled = true;
+  try {
+    await Promise.all([loadOverview(controller), loadDetails(controller)]);
   } finally {
     clearTimeout(timer);
     if (pending === controller) {
@@ -215,10 +302,12 @@ el('window').onchange = () => {
   el('message').textContent = '';
   el('updated').textContent = 'Querying Prometheus…';
   render(empty);
+  renderDetails(null, 'Loading…');
   refresh();
 };
 window.addEventListener('resize', () => render(current));
 render(empty);
+renderDetails(null, 'Loading…');
 refresh();
 setInterval(() => { if (!pending && !document.hidden) refresh(); }, 30000);
 </script>

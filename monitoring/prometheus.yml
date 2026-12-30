@@ -7,6 +7,15 @@ scrape_configs:
     metric_relabel_configs:
       - source_labels: [service]
         target_label: crw_service
+      - source_labels: [service]
+        regex: 'crw-observed@file'
+        target_label: crw_service
+        replacement: 'crw-api@file'
+  - job_name: crw-results
+    static_configs:
+      - targets: ['crw-observer:9200']
+        labels: {pod: crw-observer}
+      - targets: ['crw-monitor:8000']
   - job_name: crw
     static_configs:
       - targets: ['crw:3000']

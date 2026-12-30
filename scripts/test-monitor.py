@@ -56,6 +56,19 @@ class Tests(unittest.TestCase):
             self.assertEqual(error.exception.code, status)
             error.exception.close()
 
+    def test_scope(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, POD_NAMESPACE="shared", CRW_RELEASE="demo"):
+            for name, (_, expr) in monitor.detail_queries("1h").items():
+                if name not in ("cpu", "memory"):
+                    self.assertIn('namespace="shared",service="demo-metrics"', expr)
+            self.assertIn('service="demo-metrics"', monitor.queries("1h")["total"])
+        dashboard = json.loads((root / "k8s/monitor/dashboard.json").read_text())
+        for panel in dashboard["panels"][10:]:
+            for target in panel["targets"]:
+                self.assertIn('pod=~"$pod"', target["expr"])
+        self.assertTrue((root / "monitoring/stats").is_dir())
+
     def test_compose(self):
         args = ["docker", "compose", "-f", "docker-compose.yml"]
         for opt in ("", "monitoring", "grafana"):
